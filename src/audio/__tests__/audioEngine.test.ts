@@ -55,7 +55,6 @@ describe('Signal path & resolution classification', () => {
       classifyResolution({
         codec: 'mp3',
         lossless: false,
-        bitrate: 320,
         sampleRate: 44100,
       }),
     ).toBe('Lossy');

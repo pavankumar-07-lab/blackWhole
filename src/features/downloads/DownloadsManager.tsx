@@ -1,46 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Download, HardDrive, Trash2 } from 'lucide-react';
 import {
-  cacheAudioFromUrl,
   clearNonPinnedAudioCache,
   getStorageSummary,
   removeDownloadedTrack,
 } from '../../audio/audioCache';
 import { db, type DownloadRecord } from '../../data/db';
-import { fetchLyricsForTrack } from '../../metadata/lrclib';
-import { resolveTrackStream } from '../../sources/registry';
 import { usePlayerStore } from '../../stores/playerStore';
-import { useSettingsStore } from '../../stores/settingsStore';
 import type { Track } from '../../types/music';
 import { formatBytes } from '../../utils/format';
-
-export async function downloadTracksForOffline(
-  tracks: Track[],
-  onProgress?: (done: number, total: number) => void,
-): Promise<number> {
-  const { downloadQuality, audioCacheLimitMb } = useSettingsStore.getState().settings;
-  let completed = 0;
-  for (const track of tracks) {
-    if (track.isLive) continue;
-    try {
-      const stream = await resolveTrackStream(track, downloadQuality);
-      await cacheAudioFromUrl({
-        track,
-        url: stream.url,
-        limitMb: audioCacheLimitMb,
-        pinAsDownload: true,
-        quality: downloadQuality,
-      });
-      // Cache lyrics alongside offline audio
-      void fetchLyricsForTrack(track).catch(() => {});
-      completed++;
-      onProgress?.(completed, tracks.length);
-    } catch {
-      // continue remaining items
-    }
-  }
-  return completed;
-}
 
 export function DownloadsManager() {
   const [items, setItems] = useState<Array<{ record: DownloadRecord; track?: Track }>>([]);

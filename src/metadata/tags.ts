@@ -1,4 +1,3 @@
-import { parseBlob } from 'music-metadata-browser';
 import type { Track } from '../types/music';
 
 const LOSSLESS_CODECS = ['flac', 'alac', 'pcm', 'wav', 'aiff', 'ape', 'wavpack'];
@@ -21,6 +20,7 @@ export async function parseLocalAudioFile(
   const ext = file.name.split('.').pop()?.toLowerCase() ?? 'audio';
 
   try {
+    const { parseBlob } = await import('music-metadata-browser');
     const meta = await parseBlob(file, { duration: true });
     const fmt = meta.format;
     const common = meta.common;

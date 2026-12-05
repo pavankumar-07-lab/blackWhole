@@ -14,7 +14,7 @@ export function LyricsView({ compact = false }: { compact?: boolean }) {
   const showToast = usePlayerStore((s) => s.showToast);
 
   const lyricCfg = useSettingsStore((s) => s.settings.lyrics);
-  const activeRef = useRef<HTMLButtonElement | null>(null);
+  const activeRef = useRef<HTMLButtonElement>(null);
   const [cardMode, setCardMode] = useState(false);
   const [selectedIndices, setSelectedIndices] = useState<number[]>([]);
 
@@ -216,7 +216,6 @@ export function LyricsView({ compact = false }: { compact?: boolean }) {
                 isActive={isActive}
                 isPast={isPast}
                 isPicked={isPicked}
-                cardMode={cardMode}
                 styleMode={lyricCfg.animationStyle}
                 glow={lyricCfg.glow}
                 sizeClass={sizeClass}
@@ -243,7 +242,6 @@ function LyricLineButton({
   isActive,
   isPast,
   isPicked,
-  cardMode,
   styleMode,
   glow,
   sizeClass,
@@ -255,12 +253,11 @@ function LyricLineButton({
   isActive: boolean;
   isPast: boolean;
   isPicked: boolean;
-  cardMode: boolean;
   styleMode: 'fluid' | 'karaoke' | 'focus' | 'minimal';
   glow: boolean;
   sizeClass: string;
   effectiveTime: number;
-  refProp?: React.RefObject<HTMLButtonElement | null>;
+  refProp?: React.RefObject<HTMLButtonElement>;
   onClick: () => void;
 }) {
   const focusOpacity =

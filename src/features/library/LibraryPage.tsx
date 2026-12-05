@@ -37,7 +37,8 @@ import { usePlayerStore } from '../../stores/playerStore';
 import type { Playlist, Track } from '../../types/music';
 import { TrackRow } from '../../ui/TrackRow';
 import { hashGradientFromText } from '../../utils/format';
-import { DownloadsManager, downloadTracksForOffline } from '../downloads/DownloadsManager';
+import { DownloadsManager } from '../downloads/DownloadsManager';
+import { downloadTracksForOffline } from '../downloads/downloadService';
 
 type LibTab = 'likes' | 'playlists' | 'local' | 'history' | 'saved' | 'downloads';
 

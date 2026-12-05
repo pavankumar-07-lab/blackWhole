@@ -172,7 +172,7 @@ export async function getReplayStats(): Promise<ReplayStats> {
     .slice(0, 10);
   const trackObjects = await db.tracks.bulkGet(sortedTrackIds.map(([id]) => id));
   const topTracks = sortedTrackIds
-    .map(([id, plays], i) => {
+    .map(([, plays], i) => {
       const t = trackObjects[i];
       return t ? { track: t, plays } : null;
     })
