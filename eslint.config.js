@@ -21,6 +21,8 @@ export default tseslint.config(
       ...reactHooks.configs.recommended.rules,
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      // Prevent apostrophe-in-single-quote bugs: use double quotes when string contains apostrophe
+      'quotes': ['error', 'single', { avoidEscape: true, allowTemplateLiterals: false }],
     },
   },
 );

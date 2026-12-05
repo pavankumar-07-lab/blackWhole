@@ -12,7 +12,7 @@ export const PREFS_STRINGS = {
     
     // Step 1: Languages
     step1Title: 'What languages do you listen to?',
-    step1Subtitle: 'Pick as many as you like — this helps us find music you'll love',
+    step1Subtitle: "Pick as many as you like — this helps us find music you'll love",
     step1EmptyHint: 'Select at least one language to get better recommendations',
     step1Counter: (count: number) => `${count} selected`,
     
@@ -28,7 +28,7 @@ export const PREFS_STRINGS = {
     // Step 3: Sources
     step3Title: 'Connect your music',
     step3Subtitle: 'Blackwhole finds free music, live radio, and plays your own files',
-    step3Explanation: 'Many new film songs are licensed and can't be streamed free. Blackwhole finds free & independent music, live radio in your languages, and plays your own files or your own server.',
+    step3Explanation: "Many new film songs are licensed and can't be streamed free. Blackwhole finds free & independent music, live radio in your languages, and plays your own files or your own server.",
     step3AddFiles: 'Add my music files',
     step3ConnectServer: 'Connect my Navidrome/Subsonic server',
     step3EnableRadio: 'Turn on live radio in my languages',
@@ -38,7 +38,7 @@ export const PREFS_STRINGS = {
     // Completion
     completeTitle: 'All set!',
     completeSubtitle: 'Your personalized shelves are ready',
-    completeMessage: 'We've created radio stations, artist picks, and indie music shelves based on your choices.',
+    completeMessage: "We've created radio stations, artist picks, and indie music shelves based on your choices.",
   },
   
   settings: {
@@ -83,7 +83,7 @@ export const PREFS_STRINGS = {
   
   artistPage: {
     notAvailable: 'Licensed catalogue — not available from free sources',
-    notAvailableExplanation: 'This artist's commercial releases are not legally streamable for free.',
+    notAvailableExplanation: "This artist's commercial releases are not legally streamable for free.",
     findInFilesButton: 'Find in my files',
     searchServerButton: 'Search my server',
     relatedRadioButton: 'Listen to related radio',
