@@ -137,4 +137,37 @@ export const jamendoProvider: SourceProvider = {
       attribution: track.artist_name,
     };
   },
+
+  // [prefs-patch] Search by artist for Jamendo
+  async searchByArtist(artistName: string, signal?: AbortSignal): Promise<Track[]> {
+    const clientId = getClientId();
+    if (!clientId || !artistName.trim()) return [];
+    try {
+      const url =
+        `https://api.jamendo.com/v3.0/tracks/?client_id=${encodeURIComponent(clientId)}` +
+        `&format=json&limit=20&include=musicinfo&search=${encodeURIComponent(artistName)}`;
+      const data = await fetchJsonWithRetry<JamendoResponse>(url, { signal });
+      return (data.results ?? []).map(mapJamendoTrack);
+    } catch (err) {
+      console.warn(`[jamendo] searchByArtist failed for ${artistName}:`, err);
+      return [];
+    }
+  },
+
+  // [prefs-patch] Browse by language tag for Jamendo
+  async browseByLanguage(languageCode: string, signal?: AbortSignal): Promise<Track[]> {
+    const clientId = getClientId();
+    if (!clientId) return [];
+    try {
+      // Jamendo doesn't have strong language filtering, use tags as proxy
+      const url =
+        `https://api.jamendo.com/v3.0/tracks/?client_id=${encodeURIComponent(clientId)}` +
+        `&format=json&limit=20&include=musicinfo&tags=${encodeURIComponent(languageCode)}`;
+      const data = await fetchJsonWithRetry<JamendoResponse>(url, { signal });
+      return (data.results ?? []).map(mapJamendoTrack);
+    } catch (err) {
+      console.warn(`[jamendo] browseByLanguage failed for ${languageCode}:`, err);
+      return [];
+    }
+  },
 };

@@ -6,6 +6,9 @@ import { fetchHomeSections } from '../../sources/registry';
 import { radioBrowserProvider } from '../../sources/radioBrowser';
 import { usePlayerStore } from '../../stores/playerStore';
 import { useSettingsStore } from '../../stores/settingsStore';
+// [prefs-patch] Import preferences store and personalized shelves
+import { usePrefsStore } from '../../stores/prefsStore';
+import { generatePersonalizedShelves } from '../prefs/recommend/personalizedShelves';
 import type { BrowseSection, Track } from '../../types/music';
 import { BlackwholeLogo } from '../../ui/Logo';
 import { CardGridSkeleton, TrackListSkeleton } from '../../ui/Skeleton';
@@ -14,8 +17,13 @@ import { getGreeting, hashGradientFromText } from '../../utils/format';
 
 export default function HomePage() {
   const userName = useSettingsStore((s) => s.settings.appearance.userName);
+  const featureEnabled = useSettingsStore((s) => s.settings.featureFlags.featurePrefsOnboarding);
   const playTrack = usePlayerStore((s) => s.playTrack);
+  // [prefs-patch] Get user preferences
+  const prefs = usePrefsStore((s) => s.prefs);
   const [sections, setSections] = useState<BrowseSection[]>([]);
+  // [prefs-patch] Track personalized shelves separately
+  const [personalizedSections, setPersonalizedSections] = useState<BrowseSection[]>([]);
   const [mixes, setMixes] = useState<DailyMix[]>([]);
   const [quickPicks, setQuickPicks] = useState<Track[]>([]);
   const [radioTracks, setRadioTracks] = useState<Track[]>([]);
@@ -47,15 +55,38 @@ export default function HomePage() {
     }
   }, []);
 
+  // [prefs-patch] Load personalized shelves when feature enabled and prefs exist
+  const loadPersonalizedData = useCallback(async (signal?: AbortSignal) => {
+    if (!featureEnabled || !prefs || (!prefs.languages.length && !prefs.artists.length)) {
+      setPersonalizedSections([]);
+      return;
+    }
+    try {
+      const personalShelves = await generatePersonalizedShelves(prefs, signal);
+      if (!signal?.aborted) {
+        setPersonalizedSections(personalShelves);
+      }
+    } catch (err) {
+      if (!signal?.aborted) {
+        console.warn('[HomePage] Failed to load personalized shelves:', err);
+        setPersonalizedSections([]);
+      }
+    }
+  }, [featureEnabled, prefs]);
+
   useEffect(() => {
     const ac = new AbortController();
     void loadData(ac.signal);
+    // [prefs-patch] Load personalized shelves in parallel
+    void loadPersonalizedData(ac.signal);
     return () => ac.abort();
-  }, [loadData]);
+  }, [loadData, loadPersonalizedData]);
 
   const handleRefresh = () => {
     setRefreshing(true);
     void loadData();
+    // [prefs-patch] Also refresh personalized shelves
+    void loadPersonalizedData();
   };
 
   return (
@@ -135,6 +166,55 @@ export default function HomePage() {
           </div>
         </section>
       )}
+
+      {/* [prefs-patch] Personalized shelves (inserted before Quick Picks) */}
+      {personalizedSections.map((section) => (
+        <section key={section.id} className="space-y-3">
+          <div>
+            <h2 className="text-lg font-semibold tracking-tight">{section.title}</h2>
+            {section.subtitle && (
+              <p className="text-xs text-[var(--bw-text-muted)]">{section.subtitle}</p>
+            )}
+          </div>
+          {section.tracks.length > 0 && (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+              {section.tracks.slice(0, 8).map((track, i) => (
+                <button
+                  key={track.id}
+                  type="button"
+                  onClick={() => void playTrack(track, section.tracks, i)}
+                  className="group rounded-2xl border border-[var(--bw-border)] bg-[var(--bw-bg-elevated)] p-2.5 text-left transition hover:border-[var(--bw-border-strong)]"
+                >
+                  <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-[var(--bw-bg-card)]">
+                    {track.artwork ? (
+                      <img
+                        src={track.artwork}
+                        alt=""
+                        loading="lazy"
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div
+                        className="flex h-full w-full items-center justify-center text-lg font-bold text-white/60"
+                        style={{ background: hashGradientFromText(track.title) }}
+                      >
+                        {track.title.slice(0, 2).toUpperCase()}
+                      </div>
+                    )}
+                    <span className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/80 text-white opacity-0 transition-opacity group-hover:opacity-100">
+                      <Play className="h-3.5 w-3.5 fill-current" />
+                    </span>
+                  </div>
+                  <div className="mt-2 truncate text-sm font-medium">{track.title}</div>
+                  <div className="truncate text-xs text-[var(--bw-text-secondary)]">
+                    {track.artist}
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      ))}
 
       {/* Quick Picks */}
       <section aria-labelledby="quick-picks-heading" className="space-y-3">

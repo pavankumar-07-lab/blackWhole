@@ -377,3 +377,46 @@ export async function getRecentSearches(limit = 10): Promise<string[]> {
 export async function clearRecentSearches(): Promise<void> {
   await db.recentSearches.clear();
 }
+
+// [prefs-patch] User Preferences Repository
+import type { UserPrefsRecord, ArtistImageCacheRecord } from './db';
+
+export async function getUserPrefs(): Promise<UserPrefsRecord | undefined> {
+  return db.userPrefs.get('main');
+}
+
+export async function saveUserPrefs(prefs: Omit<UserPrefsRecord, 'updatedAt'>): Promise<void> {
+  await db.userPrefs.put({
+    ...prefs,
+    updatedAt: Date.now(),
+  });
+}
+
+export async function clearUserPrefs(): Promise<void> {
+  await db.userPrefs.delete('main');
+}
+
+export async function getArtistImage(artistId: string): Promise<string | undefined> {
+  const cached = await db.artistImageCache.get(artistId);
+  if (!cached) return undefined;
+  // Cache for 30 days
+  const age = Date.now() - cached.cachedAt;
+  if (age > 30 * 24 * 60 * 60 * 1000) {
+    await db.artistImageCache.delete(artistId);
+    return undefined;
+  }
+  return cached.imageUrl;
+}
+
+export async function cacheArtistImage(
+  artistId: string,
+  imageUrl: string,
+  attribution?: string,
+): Promise<void> {
+  await db.artistImageCache.put({
+    artistId,
+    imageUrl,
+    attribution,
+    cachedAt: Date.now(),
+  });
+}

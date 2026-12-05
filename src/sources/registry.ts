@@ -121,3 +121,42 @@ export async function findSimilarTracks(seed: Track, signal?: AbortSignal): Prom
   const res = await searchAllSources(query, signal);
   return res.tracks.filter((t) => t.id !== seed.id).slice(0, 15);
 }
+
+// [prefs-patch] Preference-aware queries across providers
+export async function searchByArtistAllSources(
+  artistName: string,
+  signal?: AbortSignal,
+): Promise<Track[]> {
+  const providers = getActiveProviders().filter((p) => p.searchByArtist);
+  const settled = await Promise.allSettled(
+    providers.map((p) => p.searchByArtist!(artistName, signal))
+  );
+
+  const tracks: Track[] = [];
+  settled.forEach((res) => {
+    if (res.status === 'fulfilled') {
+      tracks.push(...res.value);
+    }
+  });
+
+  return tracks;
+}
+
+export async function browseByLanguageAllSources(
+  languageCode: string,
+  signal?: AbortSignal,
+): Promise<Track[]> {
+  const providers = getActiveProviders().filter((p) => p.browseByLanguage);
+  const settled = await Promise.allSettled(
+    providers.map((p) => p.browseByLanguage!(languageCode, signal))
+  );
+
+  const tracks: Track[] = [];
+  settled.forEach((res) => {
+    if (res.status === 'fulfilled') {
+      tracks.push(...res.value);
+    }
+  });
+
+  return tracks;
+}

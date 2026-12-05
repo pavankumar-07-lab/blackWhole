@@ -6,6 +6,8 @@ import { flushPendingScrobbles } from '../features/scrobble/scrobbler';
 import { importLocalFileList } from '../sources/local';
 import { usePlayerStore } from '../stores/playerStore';
 import { useSettingsStore } from '../stores/settingsStore';
+// [prefs-patch] Import preferences store
+import { usePrefsStore } from '../stores/prefsStore';
 import {
   DesktopFloatingPlayerPill,
   DesktopRail,
@@ -16,6 +18,10 @@ import { IntroPortal } from '../ui/Logo';
 import { SignalPathDialog } from '../ui/SignalPathDialog';
 import { TrackListSkeleton } from '../ui/Skeleton';
 import { TrackDetailModal } from '../ui/TrackDetailModal';
+// [prefs-patch] Lazy-load onboarding sheet
+const OnboardingSheet = lazy(() =>
+  import('../features/prefs/OnboardingSheet').then((m) => ({ default: m.OnboardingSheet }))
+);
 
 const HomePage = lazy(() => import('../features/home/HomePage'));
 const ExplorePage = lazy(() => import('../features/explore/ExplorePage'));
@@ -34,19 +40,43 @@ export function App() {
   const initPlayer = usePlayerStore((s) => s.init);
   const playTrack = usePlayerStore((s) => s.playTrack);
   const toast = usePlayerStore((s) => s.toast);
+  // [prefs-patch] Load user preferences
+  const loadPrefs = usePrefsStore((s) => s.load);
+  const prefs = usePrefsStore((s) => s.prefs);
+  const prefsLoaded = usePrefsStore((s) => s.loaded);
 
   const [showIntro, setShowIntro] = useState(() => {
     if (typeof window === 'undefined') return false;
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     return !reduced && !sessionStorage.getItem('bw_intro_shown');
   });
+  // [prefs-patch] Track onboarding visibility
+  const [showOnboarding, setShowOnboarding] = useState(false);
   const [dockMinimized, setDockMinimized] = useState(false);
   const mainRef = useRef<HTMLElement | null>(null);
   const lastScrollTop = useRef(0);
 
   useEffect(() => {
     void loadSettings().then(() => initPlayer());
-  }, [loadSettings, initPlayer]);
+    // [prefs-patch] Load preferences
+    void loadPrefs();
+  }, [loadSettings, initPlayer, loadPrefs]);
+
+  // [prefs-patch] Show onboarding if feature enabled, prefs loaded, and not done yet
+  useEffect(() => {
+    if (
+      settings.featureFlags.featurePrefsOnboarding &&
+      prefsLoaded &&
+      prefs &&
+      !prefs.onboardingDone
+    ) {
+      // Wait for intro to finish before showing onboarding
+      const timer = setTimeout(() => {
+        setShowOnboarding(true);
+      }, showIntro ? 2000 : 100);
+      return () => clearTimeout(timer);
+    }
+  }, [settings.featureFlags.featurePrefsOnboarding, prefsLoaded, prefs, showIntro]);
 
   // Theme + Reduce Motion sync
   useEffect(() => {
@@ -193,6 +223,16 @@ export function App() {
       <FullPlayerSheet />
       <SignalPathDialog />
       <TrackDetailModal />
+
+      {/* [prefs-patch] Onboarding sheet (lazy-loaded, shown once on first run) */}
+      {showOnboarding && settings.featureFlags.featurePrefsOnboarding && (
+        <Suspense fallback={null}>
+          <OnboardingSheet
+            onComplete={() => setShowOnboarding(false)}
+            onDismiss={() => setShowOnboarding(false)}
+          />
+        </Suspense>
+      )}
 
       {toast && (
         <div

@@ -209,4 +209,18 @@ export const radioBrowserProvider: SourceProvider = {
       attribution: track.title,
     };
   },
+
+  // [prefs-patch] Search by language for Radio Browser
+  async browseByLanguage(languageCode: string, signal?: AbortSignal): Promise<Track[]> {
+    try {
+      const rows = await fetchRadioJson<RbStation[]>(
+        `/stations/bylanguageexact/${encodeURIComponent(languageCode)}?limit=24&order=votes&reverse=true&hidebroken=true`,
+        signal,
+      );
+      return rows.map((r) => stationToTrack(mapStation(r)));
+    } catch (err) {
+      console.warn(`[radioBrowser] browseByLanguage failed for ${languageCode}:`, err);
+      return [];
+    }
+  },
 };

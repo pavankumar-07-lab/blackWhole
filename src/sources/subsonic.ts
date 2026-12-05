@@ -222,4 +222,19 @@ export const subsonicProvider: SourceProvider = {
       attribution: track?.artist ?? 'Personal Library',
     };
   },
+
+  // [prefs-patch] Search by artist for Subsonic
+  async searchByArtist(artistName: string, signal?: AbortSignal): Promise<Track[]> {
+    const cfg = useSettingsStore.getState().settings.subsonic;
+    if (!cfg.enabled || !cfg.serverUrl || !artistName.trim()) return [];
+    try {
+      const res = await callSubsonic<{
+        searchResult3?: { song?: SubsonicSong[] };
+      }>(cfg, 'search3.view', { query: artistName, songCount: '20' }, signal);
+      return (res.searchResult3?.song ?? []).map((s) => mapSong(s, cfg));
+    } catch (err) {
+      console.warn(`[subsonic] searchByArtist failed for ${artistName}:`, err);
+      return [];
+    }
+  },
 };

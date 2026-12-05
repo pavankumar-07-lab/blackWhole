@@ -287,6 +287,59 @@ export const internetArchiveProvider: SourceProvider = {
       attribution: license.attribution,
     };
   },
+
+  // [prefs-patch] Search by artist for Internet Archive
+  async searchByArtist(artistName: string, signal?: AbortSignal): Promise<Track[]> {
+    if (!artistName.trim()) return [];
+    try {
+      const q = `(creator:(${encodeURIComponent(artistName)})) AND mediatype:(audio)`;
+      const url =
+        `https://archive.org/advancedsearch.php?q=${q}` +
+        `&fl[]=identifier,title,creator&sort[]=downloads+desc&rows=6&page=1&output=json`;
+      const data = await fetchJsonWithRetry<IaSearchResponse>(url, { signal });
+      const docs = data.response?.docs ?? [];
+      
+      const tracks: Track[] = [];
+      for (const doc of docs.slice(0, 3)) {
+        try {
+          const itemTracks = await fetchItemTracks(doc.identifier, signal);
+          tracks.push(...itemTracks.slice(0, 4));
+        } catch {
+          // skip
+        }
+      }
+      return tracks;
+    } catch (err) {
+      console.warn(`[internetArchive] searchByArtist failed for ${artistName}:`, err);
+      return [];
+    }
+  },
+
+  // [prefs-patch] Browse by subject/language for Internet Archive
+  async browseByLanguage(languageCode: string, signal?: AbortSignal): Promise<Track[]> {
+    try {
+      const q = `(subject:(${encodeURIComponent(languageCode)})) AND mediatype:(audio)`;
+      const url =
+        `https://archive.org/advancedsearch.php?q=${q}` +
+        `&fl[]=identifier&sort[]=downloads+desc&rows=4&page=1&output=json`;
+      const data = await fetchJsonWithRetry<IaSearchResponse>(url, { signal });
+      const docs = data.response?.docs ?? [];
+      
+      const tracks: Track[] = [];
+      for (const doc of docs) {
+        try {
+          const itemTracks = await fetchItemTracks(doc.identifier, signal);
+          tracks.push(...itemTracks.slice(0, 3));
+        } catch {
+          // skip
+        }
+      }
+      return tracks.slice(0, 12);
+    } catch (err) {
+      console.warn(`[internetArchive] browseByLanguage failed for ${languageCode}:`, err);
+      return [];
+    }
+  },
 };
 
 function stripExtension(name: string): string {

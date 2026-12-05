@@ -10,6 +10,12 @@ import {
 import { searchAllSources } from '../../sources/registry';
 import { usePlayerStore } from '../../stores/playerStore';
 import { useSettingsStore } from '../../stores/settingsStore';
+// [prefs-patch] Import preferences and search enhancer
+import { usePrefsStore } from '../../stores/prefsStore';
+import { generateTransliterationVariants, normalizeQuery, buildArtistAliasMap } from '../prefs/search/searchEnhancer';
+import { ARTIST_SEEDS } from '../prefs/config/artists';
+import { getLanguagesByIds } from '../prefs/config/languages';
+import { PREFS_STRINGS } from '../prefs/config/strings';
 import type { Album, Artist, Playlist, Track } from '../../types/music';
 import { TrackListSkeleton } from '../../ui/Skeleton';
 import { TrackRow } from '../../ui/TrackRow';
@@ -19,6 +25,8 @@ type Segment = 'all' | 'tracks' | 'albums' | 'artists' | 'playlists' | 'radio';
 export default function SearchPage() {
   const [query, setQuery] = useState('');
   const [segment, setSegment] = useState<Segment>('all');
+  // [prefs-patch] Add language filter state
+  const [languageFilter, setLanguageFilter] = useState<string>('all');
   const [recent, setRecent] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [tracks, setTracks] = useState<Track[]>([]);
@@ -32,6 +40,9 @@ export default function SearchPage() {
   const abortRef = useRef<AbortController | null>(null);
   const showToast = usePlayerStore((s) => s.showToast);
   const songRecognitionEnabled = useSettingsStore((s) => s.settings.featureFlags.songRecognition);
+  // [prefs-patch] Get preferences and feature flag
+  const featureEnabled = useSettingsStore((s) => s.settings.featureFlags.featurePrefsOnboarding);
+  const prefs = usePrefsStore((s) => s.prefs);
 
   useEffect(() => {
     void getRecentSearches(10).then(setRecent);
@@ -57,16 +68,51 @@ export default function SearchPage() {
       await addRecentSearch(clean);
       setRecent(await getRecentSearches(10));
 
-      const [res, localPlaylists] = await Promise.all([
-        searchAllSources(clean, ac.signal),
-        getPlaylists(),
-      ]);
+      // [prefs-patch] Generate query variants if feature enabled
+      let searchQueries = [clean];
+      if (featureEnabled && prefs) {
+        const normalized = normalizeQuery(clean);
+        const variants = generateTransliterationVariants(normalized);
+        
+        // Build alias map and expand
+        const aliasMap = buildArtistAliasMap(ARTIST_SEEDS);
+        const expanded = new Set<string>();
+        variants.forEach((v) => {
+          const withAliases = [v]; // Start with variant itself
+          // Don't expand aliases to keep query count reasonable
+          withAliases.forEach((q) => expanded.add(q));
+        });
+        
+        searchQueries = Array.from(expanded).slice(0, 3); // Max 3 queries
+      }
+
+      // Run searches with variants (original query first)
+      const results = await Promise.allSettled(
+        searchQueries.map((searchQuery) => searchAllSources(searchQuery, ac.signal))
+      );
+      
+      const [localPlaylists] = await Promise.all([getPlaylists()]);
       if (ac.signal.aborted) return;
 
-      setTracks(res.tracks);
-      setAlbums(res.albums);
-      setArtists(res.artists);
-      setRadio(res.radio);
+      // Merge results, deduplicate by ID
+      const allTracks = new Map<string, Track>();
+      const allAlbums = new Map<string, Album>();
+      const allArtists = new Map<string, Artist>();
+      const allRadio = new Map<string, Track>();
+
+      results.forEach((result) => {
+        if (result.status === 'fulfilled') {
+          result.value.tracks.forEach((t) => allTracks.set(t.id, t));
+          result.value.albums.forEach((a) => allAlbums.set(a.id, a));
+          result.value.artists.forEach((ar) => allArtists.set(ar.id, ar));
+          result.value.radio.forEach((r) => allRadio.set(r.id, r));
+        }
+      });
+
+      setTracks(Array.from(allTracks.values()));
+      setAlbums(Array.from(allAlbums.values()));
+      setArtists(Array.from(allArtists.values()));
+      setRadio(Array.from(allRadio.values()));
       setPlaylists(
         localPlaylists.filter((p) => p.name.toLowerCase().includes(clean.toLowerCase())),
       );
@@ -135,6 +181,16 @@ export default function SearchPage() {
     playlists.length > 0 ||
     radio.length > 0;
 
+  // [prefs-patch] Get user languages for filter chips
+  const userLanguages = featureEnabled && prefs ? getLanguagesByIds(prefs.languages) : [];
+
+  // [prefs-patch] Filter results by language if filter active
+  const filteredTracks = languageFilter === 'all' ? tracks : tracks.filter((t) => {
+    const trackTags = (t.tags ?? []).map((tag) => tag.toLowerCase());
+    const trackGenre = t.genre?.toLowerCase() ?? '';
+    return trackTags.includes(languageFilter) || trackGenre.includes(languageFilter);
+  });
+
   return (
     <div className="space-y-6 pb-36 lg:pb-24">
       <header className="space-y-3">
@@ -195,7 +251,7 @@ export default function SearchPage() {
         {(
           [
             ['all', 'All'],
-            ['tracks', `Tracks (${tracks.length})`],
+            ['tracks', `Tracks (${filteredTracks.length})`],
             ['albums', `Albums (${albums.length})`],
             ['artists', `Artists (${artists.length})`],
             ['playlists', `Playlists (${playlists.length})`],
@@ -218,6 +274,37 @@ export default function SearchPage() {
           </button>
         ))}
       </div>
+
+      {/* [prefs-patch] Language filter chips (shown when user has language prefs) */}
+      {featureEnabled && userLanguages.length > 0 && tracks.length > 0 && (
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          <button
+            type="button"
+            onClick={() => setLanguageFilter('all')}
+            className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium ${
+              languageFilter === 'all'
+                ? 'border-transparent bg-[var(--bw-accent)] text-[var(--bw-accent-fg)]'
+                : 'border-[var(--bw-border)] text-[var(--bw-text-secondary)]'
+            }`}
+          >
+            {PREFS_STRINGS.search.languageFilterAll}
+          </button>
+          {userLanguages.slice(0, 5).map((lang) => (
+            <button
+              key={lang.id}
+              type="button"
+              onClick={() => setLanguageFilter(lang.id)}
+              className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium ${
+                languageFilter === lang.id
+                  ? 'border-transparent bg-[var(--bw-accent)] text-[var(--bw-accent-fg)]'
+                  : 'border-[var(--bw-border)] text-[var(--bw-text-secondary)]'
+              }`}
+            >
+              {lang.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Recent searches when empty */}
       {!query.trim() && recent.length > 0 && (
@@ -258,18 +345,41 @@ export default function SearchPage() {
       {loading && <TrackListSkeleton rows={6} />}
 
       {!loading && query.trim() && !hasResults && (
-        <div className="rounded-2xl border border-[var(--bw-border)] p-8 text-center text-sm text-[var(--bw-text-secondary)]">
-          No results for &ldquo;{query}&rdquo;. Check enabled sources in Settings → Sources.
+        <div className="space-y-4 rounded-2xl border border-[var(--bw-border)] p-6 text-center">
+          <p className="text-sm font-medium">{PREFS_STRINGS.search.noResultsTitle}</p>
+          <p className="text-xs leading-relaxed text-[var(--bw-text-secondary)]">
+            {PREFS_STRINGS.search.noResultsExplanation}
+          </p>
+          <div className="flex flex-wrap justify-center gap-2 pt-2">
+            <a
+              href="#/radio"
+              className="rounded-full border border-[var(--bw-border)] px-4 py-2 text-xs font-medium hover:border-[var(--bw-border-strong)]"
+            >
+              {PREFS_STRINGS.search.noResultsRadioButton}
+            </a>
+            <a
+              href="#/library"
+              className="rounded-full border border-[var(--bw-border)] px-4 py-2 text-xs font-medium hover:border-[var(--bw-border-strong)]"
+            >
+              {PREFS_STRINGS.search.noResultsLocalButton}
+            </a>
+            <a
+              href="#/settings"
+              className="rounded-full border border-[var(--bw-border)] px-4 py-2 text-xs font-medium hover:border-[var(--bw-border-strong)]"
+            >
+              {PREFS_STRINGS.search.noResultsServerButton}
+            </a>
+          </div>
         </div>
       )}
 
       {/* Tracks */}
-      {(segment === 'all' || segment === 'tracks') && tracks.length > 0 && (
+      {(segment === 'all' || segment === 'tracks') && filteredTracks.length > 0 && (
         <section className="space-y-2">
           <h2 className="text-base font-semibold">Tracks</h2>
           <div className="space-y-1">
-            {tracks.map((t, i) => (
-              <TrackRow key={t.id} track={t} index={i} queue={tracks} />
+            {filteredTracks.map((t, i) => (
+              <TrackRow key={t.id} track={t} index={i} queue={filteredTracks} />
             ))}
           </div>
         </section>

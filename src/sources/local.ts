@@ -190,4 +190,17 @@ export const localProvider: SourceProvider = {
       attribution: track.artist,
     };
   },
+
+  // [prefs-patch] Search local files by artist
+  async searchByArtist(artistName: string): Promise<Track[]> {
+    const q = artistName.trim().toLowerCase();
+    if (!q) return [];
+    try {
+      const all = await db.tracks.where('source').equals('local').toArray();
+      return all.filter((t) => t.artist.toLowerCase().includes(q));
+    } catch (err) {
+      console.warn(`[local] searchByArtist failed for ${artistName}:`, err);
+      return [];
+    }
+  },
 };

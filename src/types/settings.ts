@@ -111,6 +111,8 @@ export interface AppSettings {
   scrobble: ScrobbleConfig;
   featureFlags: {
     songRecognition: boolean;
+    // [prefs-patch] Feature flag for onboarding & personalization
+    featurePrefsOnboarding: boolean;
   };
 }
 
@@ -209,5 +211,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   },
   featureFlags: {
     songRecognition: true,
+    // [prefs-patch] Feature flag for onboarding & personalization (default ON)
+    featurePrefsOnboarding: true,
   },
 };

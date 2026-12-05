@@ -1,5 +1,7 @@
 import { db } from './db';
 import type { Playlist, Track } from '../types/music';
+// [prefs-patch] Import user preferences type
+import type { UserPrefsRecord } from './db';
 
 export interface BlackwholeBackup {
   version: 1;
@@ -16,15 +18,19 @@ export interface BlackwholeBackup {
     listenedSeconds: number;
   }>;
   settings: Array<{ key: string; value: unknown }>;
+  // [prefs-patch] Add user preferences to backup format
+  userPrefs?: UserPrefsRecord;
 }
 
 export async function exportAllDataJson(): Promise<string> {
-  const [tracks, likes, playlists, history, settings] = await Promise.all([
+  // [prefs-patch] Include user preferences in export
+  const [tracks, likes, playlists, history, settings, userPrefs] = await Promise.all([
     db.tracks.toArray(),
     db.likes.toArray(),
     db.playlists.toArray(),
     db.history.toArray(),
     db.settings.toArray(),
+    db.userPrefs.get('main'),
   ]);
   const backup: BlackwholeBackup = {
     version: 1,
@@ -34,6 +40,8 @@ export async function exportAllDataJson(): Promise<string> {
     playlists,
     history: history.map(({ id: _id, ...rest }) => rest),
     settings,
+    // [prefs-patch] Include preferences if they exist
+    ...(userPrefs && { userPrefs }),
   };
   return JSON.stringify(backup, null, 2);
 }
@@ -57,6 +65,10 @@ export async function importAllDataJson(raw: string): Promise<{ importedPlaylist
   }
   if (Array.isArray(data.settings) && data.settings.length > 0) {
     await db.settings.bulkPut(data.settings);
+  }
+  // [prefs-patch] Import user preferences if present (backward compatible - old backups won't have this)
+  if (data.userPrefs) {
+    await db.userPrefs.put(data.userPrefs);
   }
   return {
     importedPlaylists: data.playlists?.length ?? 0,

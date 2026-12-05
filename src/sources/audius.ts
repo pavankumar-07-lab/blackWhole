@@ -113,4 +113,32 @@ export const audiusProvider: SourceProvider = {
       attribution: track?.artist ?? 'Audius Artist',
     };
   },
+
+  // [prefs-patch] Search by artist for Audius
+  async searchByArtist(artistName: string, signal?: AbortSignal): Promise<Track[]> {
+    if (!artistName.trim()) return [];
+    try {
+      const host = await getDiscoveryHost(signal);
+      const url = `${host}/v1/tracks/search?query=${encodeURIComponent(artistName)}&app_name=Blackwhole`;
+      const res = await fetchJsonWithRetry<{ data?: AudiusTrack[] }>(url, { signal });
+      return (res.data ?? []).slice(0, 20).map(mapAudiusTrack);
+    } catch (err) {
+      console.warn(`[audius] searchByArtist failed for ${artistName}:`, err);
+      return [];
+    }
+  },
+
+  // [prefs-patch] Browse by genre/tag as language proxy for Audius
+  async browseByLanguage(languageCode: string, signal?: AbortSignal): Promise<Track[]> {
+    try {
+      const host = await getDiscoveryHost(signal);
+      // Audius doesn't have language filtering, use as genre search fallback
+      const url = `${host}/v1/tracks/search?query=${encodeURIComponent(languageCode)}&app_name=Blackwhole`;
+      const res = await fetchJsonWithRetry<{ data?: AudiusTrack[] }>(url, { signal });
+      return (res.data ?? []).slice(0, 16).map(mapAudiusTrack);
+    } catch (err) {
+      console.warn(`[audius] browseByLanguage failed for ${languageCode}:`, err);
+      return [];
+    }
+  },
 };

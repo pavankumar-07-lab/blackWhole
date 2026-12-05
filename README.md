@@ -4,10 +4,17 @@ Free, ad-free, account-free, server-free high-resolution Progressive Web App mus
 
 > **Privacy Statement:** Blackwhole collects nothing. No analytics, no telemetry. All playlists, likes, history, lyrics cache, and settings live locally on your device in IndexedDB and Cache Storage.
 
+## Features
+- **Personalized Music Discovery:** First-run onboarding learns your language and artist preferences to deliver personalized radio stations, recommendations, and enhanced search with native script support (Hindi/हिन्दी, Telugu/తెలుగు, Tamil/தமிழ், and 20+ languages). Toggle via Settings → Music Preferences. (Feature flag: `featurePrefsOnboarding`, default ON)
+- **Multi-Provider Playback:** Streams from Jamendo, Audius, Internet Archive, RadioBrowser, plus local files and self-hosted Subsonic/Navidrome servers.
+- **High-Resolution DSP:** Parametric EQ, loudness normalization, crossfade, gapless playback via Web Audio API.
+- **Offline-First PWA:** Install to home screen, works offline, respects system dark mode.
+
 ## Design Choices (Ambiguities Resolved)
 - **Router mode:** Uses `HashRouter` so deep links and `/together/<code>` work reliably on any static host (including GitHub Pages subpaths) without server rewrite rules.
 - **Song recognition:** Implemented behind `featureFlags.songRecognition` as a local Web Worker spectral-peak signature capture because external AcoustID/music-matching requires a server/API key.
 - **Audio tagger polyfill:** Bundles `buffer` for `music-metadata-browser` and lazy-loads the parser only when local files are imported.
+- **Personalized preferences:** Stores language/artist preferences locally in IndexedDB (never uploaded). Feature can be disabled via `featureFlags.featurePrefsOnboarding = false`. See `INTEGRATION_SUMMARY.md` for implementation details.
 
 ## Setup & Run
 

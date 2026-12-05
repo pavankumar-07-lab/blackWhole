@@ -5,6 +5,7 @@ import {
   Database,
   HardDrive,
   Info,
+  Music,
   Palette,
   Radio,
   Server,
@@ -12,11 +13,16 @@ import {
   Sliders,
   Sparkles,
   Volume2,
+  X,
 } from 'lucide-react';
 import { createSaltedToken, pingSubsonicServer } from '../../sources/subsonic';
 import { ALL_PROVIDERS } from '../../sources/registry';
 import { usePlayerStore } from '../../stores/playerStore';
 import { useSettingsStore } from '../../stores/settingsStore';
+// [prefs-patch] Import preferences store and config
+import { usePrefsStore } from '../../stores/prefsStore';
+import { getLanguagesByIds } from '../prefs/config/languages';
+import { PREFS_STRINGS } from '../prefs/config/strings';
 import type { QualityTier } from '../../types/music';
 import type {
   ButtonStyle,
@@ -32,6 +38,7 @@ import { DspQuickSheet } from '../player/DspQuickSheet';
 
 type SettingsTab =
   | 'sources'
+  | 'prefs'
   | 'audio'
   | 'eq'
   | 'playback'
@@ -44,6 +51,8 @@ type SettingsTab =
 export default function SettingsPage() {
   const [tab, setTab] = useState<SettingsTab>('sources');
   const [dspSheetOpen, setDspSheetOpen] = useState(false);
+  // [prefs-patch] Track onboarding re-run
+  const [showOnboarding, setShowOnboarding] = useState(false);
 
   const settings = useSettingsStore((s) => s.settings);
   const toggleSource = useSettingsStore((s) => s.toggleSource);
@@ -56,6 +65,10 @@ export default function SettingsPage() {
   const updateScrobble = useSettingsStore((s) => s.updateScrobble);
   const resetAll = useSettingsStore((s) => s.resetAll);
   const showToast = usePlayerStore((s) => s.showToast);
+  // [prefs-patch] Preferences store
+  const prefs = usePrefsStore((s) => s.prefs);
+  const setOnboardingDone = usePrefsStore((s) => s.setOnboardingDone);
+  const clearPrefs = usePrefsStore((s) => s.clearPrefs);
 
   const [subUrl, setSubUrl] = useState(settings.subsonic.serverUrl);
   const [subUser, setSubUser] = useState(settings.subsonic.username);
@@ -96,6 +109,7 @@ export default function SettingsPage() {
         {(
           [
             ['sources', 'Sources', Radio],
+            ['prefs', 'Music Prefs', Music],
             ['audio', 'Audio', Volume2],
             ['eq', 'EQ & DSP', Sliders],
             ['playback', 'Playback', Sparkles],
@@ -219,6 +233,120 @@ export default function SettingsPage() {
               Test &amp; Save Server
             </button>
           </form>
+        </section>
+      )}
+
+      {/* [prefs-patch] Music Preferences Tab */}
+      {tab === 'prefs' && settings.featureFlags.featurePrefsOnboarding && (
+        <section className="space-y-4">
+          <div className="rounded-3xl border border-[var(--bw-border)] bg-[var(--bw-bg-elevated)] p-5">
+            <h2 className="mb-2 text-sm font-semibold">{PREFS_STRINGS.settings.sectionTitle}</h2>
+            <p className="mb-4 text-xs text-[var(--bw-text-secondary)]">
+              {PREFS_STRINGS.settings.sectionSubtitle}
+            </p>
+
+            {/* Languages */}
+            <div className="mb-4">
+              <h3 className="mb-2 text-xs font-medium text-[var(--bw-text-muted)]">
+                {PREFS_STRINGS.settings.languagesLabel}
+              </h3>
+              {prefs && prefs.languages.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {getLanguagesByIds(prefs.languages).map((lang) => (
+                    <span
+                      key={lang.id}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--bw-border)] bg-[var(--bw-bg)] px-3 py-1.5 text-xs"
+                    >
+                      {lang.label}
+                      {lang.nativeLabel !== lang.label && (
+                        <span className="opacity-70">{lang.nativeLabel}</span>
+                      )}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-[var(--bw-text-secondary)]">
+                  {PREFS_STRINGS.settings.noLanguages}
+                </p>
+              )}
+            </div>
+
+            {/* Artists */}
+            <div className="mb-4">
+              <h3 className="mb-2 text-xs font-medium text-[var(--bw-text-muted)]">
+                {PREFS_STRINGS.settings.artistsLabel}
+              </h3>
+              {prefs && prefs.artists.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {prefs.artists.map((artist) => (
+                    <span
+                      key={artist.id}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--bw-border)] bg-[var(--bw-bg)] px-3 py-1.5 text-xs"
+                    >
+                      {artist.name}
+                      {artist.nativeName && artist.nativeName !== artist.name && (
+                        <span className="opacity-70">{artist.nativeName}</span>
+                      )}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-[var(--bw-text-secondary)]">
+                  {PREFS_STRINGS.settings.noArtists}
+                </p>
+              )}
+            </div>
+
+            {/* Actions */}
+            <div className="flex flex-wrap gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  void setOnboardingDone(false, 1);
+                  setShowOnboarding(true);
+                  showToast('Onboarding will show on next page load');
+                }}
+                className="rounded-full bg-[var(--bw-accent)] px-4 py-2 text-xs font-semibold text-[var(--bw-accent-fg)]"
+              >
+                {PREFS_STRINGS.settings.rerunButton}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (confirm(PREFS_STRINGS.settings.clearConfirm)) {
+                    void clearPrefs();
+                    showToast('Music preferences cleared');
+                  }
+                }}
+                className="rounded-full border border-[var(--bw-border)] px-4 py-2 text-xs font-medium"
+              >
+                {PREFS_STRINGS.settings.clearButton}
+              </button>
+            </div>
+
+            <p className="mt-4 text-xs text-[var(--bw-text-muted)]">
+              {PREFS_STRINGS.settings.privacyNote}
+            </p>
+          </div>
+
+          <div className="rounded-3xl border border-[var(--bw-border)] bg-[var(--bw-bg-elevated)] p-5">
+            <h3 className="mb-2 text-sm font-semibold">Feature Toggle</h3>
+            <label className="flex items-center justify-between">
+              <span className="text-xs">Enable music preferences & onboarding</span>
+              <input
+                type="checkbox"
+                checked={settings.featureFlags.featurePrefsOnboarding}
+                onChange={(e) =>
+                  updateSettings({
+                    featureFlags: { ...settings.featureFlags, featurePrefsOnboarding: e.target.checked },
+                  })
+                }
+              />
+            </label>
+            <p className="mt-2 text-xs text-[var(--bw-text-secondary)]">
+              When disabled, personalized shelves and language filters will not appear.
+            </p>
+          </div>
         </section>
       )}
 

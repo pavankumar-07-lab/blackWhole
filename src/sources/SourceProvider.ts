@@ -23,4 +23,7 @@ export interface SourceProvider {
   browse(section: string, signal?: AbortSignal): Promise<BrowseSection>;
   getTrack(id: string, signal?: AbortSignal): Promise<Track | null>;
   getStream(id: string, quality: QualityTier, signal?: AbortSignal): Promise<StreamInfo>;
+  // [prefs-patch] Optional methods for preference-aware search (providers can return empty results)
+  searchByArtist?(artistName: string, signal?: AbortSignal): Promise<Track[]>;
+  browseByLanguage?(languageCode: string, signal?: AbortSignal): Promise<Track[]>;
 }

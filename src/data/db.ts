@@ -91,6 +91,29 @@ export interface SessionStateRecord {
   updatedAt: number;
 }
 
+// [prefs-patch] New tables for user preferences and artist image cache
+export interface UserPrefsRecord {
+  id: 'main';
+  languages: string[]; // language IDs from config
+  artists: Array<{
+    id: string;
+    name: string;
+    nativeName?: string;
+    mbid?: string; // MusicBrainz ID
+    languages: string[];
+  }>;
+  onboardingDone: boolean;
+  onboardingVersion: number;
+  updatedAt: number;
+}
+
+export interface ArtistImageCacheRecord {
+  artistId: string; // artist name or mbid
+  imageUrl: string;
+  attribution?: string;
+  cachedAt: number;
+}
+
 export class BlackwholeDB extends Dexie {
   tracks!: Table<Track, string>;
   likes!: Table<LikeRecord, string>;
@@ -107,6 +130,9 @@ export class BlackwholeDB extends Dexie {
   recentSearches!: Table<RecentSearchRecord, number>;
   settings!: Table<SettingRecord, string>;
   session!: Table<SessionStateRecord, string>;
+  // [prefs-patch] New tables for preferences feature
+  userPrefs!: Table<UserPrefsRecord, string>;
+  artistImageCache!: Table<ArtistImageCacheRecord, string>;
 
   constructor(name = 'BlackwholeDB') {
     super(name);
@@ -126,6 +152,26 @@ export class BlackwholeDB extends Dexie {
       recentSearches: '++id, query, searchedAt',
       settings: '&key',
       session: '&key',
+    });
+    // [prefs-patch] Version 2: Add userPrefs and artistImageCache tables (non-destructive)
+    this.version(2).stores({
+      tracks: '&id, source, title, artist, album, genre, duration',
+      likes: '&trackId, addedAt',
+      savedCollections: '&id, type, source, title, savedAt',
+      playlists: '&id, name, updatedAt',
+      history: '++id, trackId, playedAt, artist, source',
+      lyrics: '&trackId, fetchedAt',
+      lufsCache: '&trackId, measuredAt',
+      downloads: '&trackId, quality, downloadedAt',
+      localHandles: '&id, name, kind, addedAt',
+      podcastFeeds: '&id, title, subscribedAt',
+      podcastEpisodes: '&id, feedId, publishedAt, played',
+      pendingScrobbles: '++id, trackId, timestamp, provider, synced',
+      recentSearches: '++id, query, searchedAt',
+      settings: '&key',
+      session: '&key',
+      userPrefs: '&id, updatedAt',
+      artistImageCache: '&artistId, cachedAt',
     });
   }
 }
