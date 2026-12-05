@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#000000" />
+  <!-- Outer subtle gravitational halo -->
+  <circle cx="256" cy="256" r="168" stroke="#262626" stroke-width="2" />
+  <!-- Bent gravitational-lensing light arc (upper-left to lower-right sweep) -->
+  <path
+    d="M 104 282 C 110 164, 214 96, 326 122 C 378 134, 412 174, 420 222"
+    stroke="#ffffff"
+    stroke-width="14"
+    stroke-linecap="round"
+  />
+  <!-- Secondary grazing light arc on opposite limb -->
+  <path
+    d="M 384 342 C 344 398, 266 420, 198 394"
+    stroke="#a3a3a3"
+    stroke-width="6"
+    stroke-linecap="round"
+  />
+  <!-- Event horizon photon ring -->
+  <circle cx="256" cy="256" r="112" stroke="#ffffff" stroke-width="18" />
+  <!-- Pure black singularity core -->
+  <circle cx="256" cy="256" r="103" fill="#000000" />
+  <!-- Sharp photon glint at 2 o'clock -->
+  <circle cx="336" cy="176" r="8" fill="#ffffff" />
+</svg>
