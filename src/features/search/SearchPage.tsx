@@ -47,6 +47,11 @@ export default function SearchPage() {
   const songRecognitionEnabled = useSettingsStore((s) => s.settings.featureFlags.songRecognition);
   // [prefs-patch] Get preferences and feature flag
   const featureEnabled = useSettingsStore((s) => s.settings.featureFlags.featurePrefsOnboarding);
+  // [yt-patch] Check if YouTube provider is active for 500ms quota-guard debounce
+  const ytFeatureOn = useSettingsStore((s) => s.settings.featureFlags.featureYouTube);
+  const ytKeySet = useSettingsStore((s) =>
+    Boolean(s.settings.youtube.apiKey || import.meta.env.VITE_YOUTUBE_API_KEY),
+  );
   const prefs = usePrefsStore((s) => s.prefs);
 
   useEffect(() => {
@@ -127,11 +132,13 @@ export default function SearchPage() {
   };
 
   useEffect(() => {
+    // [yt-patch] 500ms debounce when YouTube is active to protect daily search quota
+    const debounceMs = ytFeatureOn && ytKeySet ? 500 : 380;
     const timer = window.setTimeout(() => {
       if (query.trim().length >= 2) {
         void runSearch(query);
       }
-    }, 380);
+    }, debounceMs);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);

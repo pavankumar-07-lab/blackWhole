@@ -5,7 +5,9 @@ export type SourceId =
   | 'musopen'
   | 'local'
   | 'subsonic'
-  | 'radioBrowser';
+  | 'radioBrowser'
+  // [yt-patch] Official YouTube Data API + IFrame Embed provider
+  | 'youtube';
 
 export type QualityTier = 'max' | 'high' | 'dataSaver';
 
@@ -56,6 +58,13 @@ export interface Track {
   lufs?: number;
   streamUrl?: string; // optional direct url for local/radio
   localFileKey?: string;
+  // [yt-patch] Official embed metadata flags
+  drmFlags?: {
+    driverId: 'youtube';
+    externalUrl: string;
+    brand: 'youtube';
+    embeddedOnly: true;
+  };
 }
 
 export interface Album {
@@ -172,4 +181,7 @@ export interface SignalPathInfo {
   activeDspStages: string[];
   outputDevice: string;
   resamplingActive: boolean;
+  // [yt-patch] SDK-driven embed flag
+  embeddedOnly?: boolean;
+  note?: string;
 }

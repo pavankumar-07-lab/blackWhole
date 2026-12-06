@@ -16,6 +16,9 @@ export function DspQuickSheet({ open, onClose }: { open: boolean; onClose: () =>
   const setSleepTimer = usePlayerStore((s) => s.setSleepTimer);
   const showToast = usePlayerStore((s) => s.showToast);
   const getAudioEngine = usePlayerStore((s) => s.getAudioEngine);
+  // [yt-patch] Gate DSP controls when playing embedded YouTube track
+  const currentTrack = usePlayerStore((s) => s.queue[s.currentIndex]);
+  const isYouTube = currentTrack?.source === 'youtube';
 
   const [autoEqText, setAutoEqText] = useState('');
   const [showAutoEq, setShowAutoEq] = useState(false);
@@ -90,6 +93,17 @@ export function DspQuickSheet({ open, onClose }: { open: boolean; onClose: () =>
           </div>
         </div>
 
+        {/* [yt-patch] Notice & DSP gating for official YouTube embed */}
+        {isYouTube && (
+          <div
+            role="note"
+            className="rounded-2xl border border-[var(--bw-border-strong)] bg-[var(--bw-bg-elevated)] p-3 text-xs text-[var(--bw-text-secondary)]"
+          >
+            The audio is controlled by YouTube. EQ, Remix, 8D/3D, Loudness normalization, and Crossfade are disabled for embedded YouTube playback.
+          </div>
+        )}
+
+        <div className={isYouTube ? 'pointer-events-none space-y-5 opacity-40' : 'space-y-5'}>
         {/* 15-band EQ */}
         <section className="space-y-3 rounded-2xl border border-[var(--bw-border)] p-3.5">
           <div className="flex items-center justify-between">
@@ -313,6 +327,7 @@ export function DspQuickSheet({ open, onClose }: { open: boolean; onClose: () =>
             </select>
           </div>
         </section>
+        </div>
 
         {/* Sleep timer */}
         <section className="space-y-2 rounded-2xl border border-[var(--bw-border)] p-3.5 text-xs">

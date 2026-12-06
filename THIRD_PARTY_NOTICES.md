@@ -14,6 +14,7 @@ Blackwhole is inspired by the open-source Android music player **OpenTune** (`gi
 - **Subsonic / OpenSubsonic** — User-hosted personal music servers (Navidrome, Gonic, Airsonic).
 - **MusicBrainz & Cover Art Archive** (`musicbrainz.org`, `coverartarchive.org`) — CC0 / open release metadata and cover art.
 - **LRCLIB** (`lrclib.net`) — Open synced & plain lyrics API.
+- **YouTube Data API v3 & Official YouTube IFrame Player API** (`developers.google.com/youtube`) — Optional user-supplied API key; visible embedded playback per YouTube API Services Terms.
 - **ListenBrainz** (`listenbrainz.org`) & **Last.fm** — Optional user-configured scrobbling endpoints.
 
 ## Libraries

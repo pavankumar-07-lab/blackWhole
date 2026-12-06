@@ -10,6 +10,8 @@ import {
   type LyricsSettings,
   type ScrobbleConfig,
   type SubsonicConfig,
+  // [yt-patch] YouTube config type
+  type YouTubeConfig,
 } from '../types/settings';
 import type { SourceId } from '../types/music';
 
@@ -25,6 +27,8 @@ interface SettingsState {
   updateAppearance: (patch: Partial<AppearanceSettings>) => void;
   updateLyrics: (patch: Partial<LyricsSettings>) => void;
   updateSubsonic: (patch: Partial<SubsonicConfig>) => void;
+  // [yt-patch] Update YouTube config
+  updateYouTube: (patch: Partial<YouTubeConfig>) => void;
   updateScrobble: (patch: Partial<ScrobbleConfig>) => void;
   toggleSource: (id: SourceId, enabled: boolean) => void;
   moveSourcePriority: (id: SourceId, direction: 'up' | 'down') => void;
@@ -59,6 +63,11 @@ function mergeSettings(saved?: Partial<AppSettings>): AppSettings {
     subsonic: {
       ...DEFAULT_SETTINGS.subsonic,
       ...(saved.subsonic ?? {}),
+    },
+    // [yt-patch] Merge YouTube config
+    youtube: {
+      ...DEFAULT_SETTINGS.youtube,
+      ...(saved.youtube ?? {}),
     },
     scrobble: {
       ...DEFAULT_SETTINGS.scrobble,
@@ -173,6 +182,19 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       ...cur,
       subsonic,
       enabledSources: { ...cur.enabledSources, subsonic: subsonic.enabled },
+    };
+    set({ settings: next });
+    persistSettings(next);
+  },
+
+  // [yt-patch] Update YouTube Data API configuration
+  updateYouTube: (patch) => {
+    const cur = get().settings;
+    const youtube = { ...cur.youtube, ...patch };
+    const next: AppSettings = {
+      ...cur,
+      youtube,
+      enabledSources: { ...cur.enabledSources, youtube: youtube.enabled },
     };
     set({ settings: next });
     persistSettings(next);

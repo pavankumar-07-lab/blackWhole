@@ -1,5 +1,8 @@
 import { create } from 'zustand';
 import { AudioEngine } from '../audio/AudioEngine';
+// [yt-patch] PlaybackDriver abstraction + YouTubeDriver
+import { ElementDriver, type DriverEvent, type PlaybackDriver } from '../audio/PlaybackDriver';
+import type { YouTubeDriver } from '../audio/YouTubeDriver';
 import {
   getLikedIdsSet,
   loadPlaybackSession,
@@ -45,6 +48,11 @@ interface PlayerState {
   sleepAfterTrack: boolean;
   toast: string | null;
   detailTrack: Track | null;
+  // [yt-patch] Driver & YouTube embed state
+  activeDriverKind: 'element' | 'sdk';
+  youtubeNeedsGesture: boolean;
+  youtubePip: boolean;
+  youtubeRate: number;
 
   init: () => Promise<void>;
   playTrack: (track: Track, queue?: Track[], startIndex?: number, autoplay?: boolean, startPos?: number) => Promise<void>;
@@ -72,12 +80,20 @@ interface PlayerState {
   setSleepTimer: (minutes: number | 'endOfSong' | null) => void;
   showToast: (msg: string) => void;
   getAudioEngine: () => AudioEngine;
+  // [yt-patch] YouTube driver controls
+  attachYouTubeHost: (el: HTMLElement | null) => void;
+  setYouTubePip: (pip: boolean) => void;
+  setYouTubeRate: (rate: number) => void;
 }
 
 let engineInstance: AudioEngine | null = null;
+let elementDriverInstance: ElementDriver | null = null;
+let ytDriverInstance: YouTubeDriver | null = null;
 let loadAbort: AbortController | null = null;
 let lastSavedSessionAt = 0;
 let historyRecordedForTrackId: string | null = null;
+// [yt-patch] Track consecutive failure counts to prevent infinite skip loops
+const consecutiveFailCounts = new Map<string, number>();
 
 function getEngine(): AudioEngine {
   if (!engineInstance) {
@@ -86,10 +102,20 @@ function getEngine(): AudioEngine {
   return engineInstance;
 }
 
+function getElementDriver(): ElementDriver {
+  if (!elementDriverInstance) {
+    elementDriverInstance = new ElementDriver(getEngine());
+  }
+  return elementDriverInstance;
+}
+
 export const usePlayerStore = create<PlayerState>((set, get) => {
   const engine = getEngine();
+  const elementDriver = getElementDriver();
+  let activeDriver: PlaybackDriver = elementDriver;
 
-  engine.subscribe((ev) => {
+  const handleDriverEvent = (ev: DriverEvent, fromKind: 'element' | 'sdk') => {
+    if (get().activeDriverKind !== fromKind) return;
     switch (ev.type) {
       case 'time': {
         set({
@@ -100,6 +126,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         const cur = get().queue[get().currentIndex];
         if (cur && ev.currentTime >= 20 && historyRecordedForTrackId !== cur.id) {
           historyRecordedForTrackId = cur.id;
+          consecutiveFailCounts.delete(cur.id);
           void recordHistory(cur, Math.round(cur.duration || ev.currentTime));
           void queueScrobble(cur);
         }
@@ -123,6 +150,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         set({ signalPath: ev.info });
         break;
       case 'visualizer': {
+        if (fromKind === 'sdk') break;
         const bins = Array.from(ev.bins.slice(0, 32)).map((v) => v / 255);
         set({ bassLevel: ev.bass, visualizerBins: bins });
         break;
@@ -141,11 +169,54 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       case 'ended':
         void get().next();
         break;
-      case 'error':
-        get().showToast(ev.message);
+      case 'needsUserGesture':
+        set({ youtubeNeedsGesture: ev.needed });
         break;
+      case 'playbackRate':
+        set({ youtubeRate: ev.rate });
+        break;
+      case 'embedRestricted': {
+        get().showToast('Video cannot be embedded — skipping to next track');
+        const st = get();
+        const count = (consecutiveFailCounts.get(ev.trackId) ?? 0) + 1;
+        consecutiveFailCounts.set(ev.trackId, count);
+        if (st.currentIndex + 1 < st.queue.length && count <= 2) {
+          void st.next();
+        } else {
+          set({ isPlaying: false });
+        }
+        break;
+      }
+      case 'error': {
+        get().showToast(ev.message);
+        if (fromKind === 'sdk') {
+          const st = get();
+          const cur = st.queue[st.currentIndex];
+          if (cur) {
+            const count = (consecutiveFailCounts.get(cur.id) ?? 0) + 1;
+            consecutiveFailCounts.set(cur.id, count);
+            if (count <= 2 && st.currentIndex + 1 < st.queue.length) {
+              void st.next();
+            } else {
+              set({ isPlaying: false });
+            }
+          }
+        }
+        break;
+      }
     }
-  });
+  };
+
+  const getYtDriver = async (): Promise<YouTubeDriver> => {
+    if (!ytDriverInstance) {
+      const { YouTubeDriver: YtDriverCtor } = await import('../audio/YouTubeDriver');
+      ytDriverInstance = new YtDriverCtor();
+      ytDriverInstance.subscribe((ev) => handleDriverEvent(ev, 'sdk'));
+    }
+    return ytDriverInstance;
+  };
+
+  elementDriver.subscribe((ev) => handleDriverEvent(ev, 'element'));
 
   engine.initMediaSession({
     onPlay: () => void get().togglePlay(),
@@ -189,6 +260,10 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     sleepAfterTrack: false,
     toast: null,
     detailTrack: null,
+    activeDriverKind: 'element',
+    youtubeNeedsGesture: false,
+    youtubePip: false,
+    youtubeRate: 1,
 
     init: async () => {
       const likedIds = await getLikedIdsSet();
@@ -252,7 +327,23 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         const updatedQueue = get().queue.map((t, i) => (i === idx ? enrichedTrack : t));
         set({ queue: updatedQueue, loadingTrackId: null });
 
-        await engine.loadAndPlay(enrichedTrack, stream, autoplay, startPos);
+        // [yt-patch] Switch cleanly between ElementDriver and YouTubeDriver
+        const targetDriver: PlaybackDriver =
+          enrichedTrack.source === 'youtube' ? await getYtDriver() : elementDriver;
+        if (activeDriver !== targetDriver) {
+          activeDriver.stop();
+          activeDriver = targetDriver;
+        }
+        set({
+          activeDriverKind: targetDriver.kind,
+          youtubeNeedsGesture: false,
+          ...(targetDriver.kind === 'sdk'
+            ? { bassLevel: 0, visualizerBins: new Array<number>(32).fill(0) }
+            : {}),
+        });
+        targetDriver.setVolume(get().volume, get().muted);
+
+        await targetDriver.loadAndPlay(enrichedTrack, stream, autoplay, startPos);
         void refreshTrackMetadata(enrichedTrack, set);
         void preloadUpcoming(get());
         void savePlaybackSession({
@@ -326,9 +417,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       const st = get();
       if (st.queue.length === 0) return;
       if (st.isPlaying) {
-        engine.pause();
+        activeDriver.pause();
       } else {
-        await engine.play();
+        await activeDriver.play();
       }
     },
 
@@ -338,8 +429,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       if (st.repeat === 'one') {
         const cur = st.queue[st.currentIndex];
         if (cur) {
-          engine.seek(0);
-          await engine.play();
+          activeDriver.seek(0);
+          await activeDriver.play();
         }
         return;
       }
@@ -379,7 +470,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       const st = get();
       if (st.queue.length === 0) return;
       if (st.currentTime > 4) {
-        engine.seek(0);
+        activeDriver.seek(0);
         return;
       }
       let prevIdx = st.currentIndex - 1;
@@ -388,18 +479,18 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       if (track) await get().playTrack(track, st.queue, prevIdx);
     },
 
-    seek: (seconds) => engine.seek(seconds),
-    seekBy: (delta) => engine.seek(get().currentTime + delta),
+    seek: (seconds) => activeDriver.seek(seconds),
+    seekBy: (delta) => activeDriver.seek(get().currentTime + delta),
 
     setVolume: (vol) => {
       const clamped = Math.max(0, Math.min(1, vol));
-      engine.setVolume(clamped, false);
+      activeDriver.setVolume(clamped, false);
       set({ volume: clamped, muted: false });
     },
 
     toggleMute: () => {
       const nextMuted = !get().muted;
-      engine.setVolume(get().volume, nextMuted);
+      activeDriver.setVolume(get().volume, nextMuted);
       set({ muted: nextMuted });
     },
 
@@ -452,6 +543,15 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     },
 
     getAudioEngine: () => engine,
+    attachYouTubeHost: (el) => {
+      void getYtDriver().then((d) => d.attachHostElement(el));
+    },
+    setYouTubePip: (pip) => set({ youtubePip: pip }),
+    setYouTubeRate: (rate) => {
+      const clamped = Math.max(0.75, Math.min(2, rate));
+      set({ youtubeRate: clamped });
+      ytDriverInstance?.setPlaybackRate(clamped);
+    },
   };
 });
 
@@ -477,9 +577,11 @@ async function refreshTrackMetadata(
 }
 
 async function preloadUpcoming(state: PlayerState) {
+  const curTrack = state.queue[state.currentIndex];
   const nextIdx = state.currentIndex + 1;
   const nextTrack = state.queue[nextIdx];
-  if (!nextTrack || nextTrack.isLive) {
+  // [yt-patch] Never preload or crossfade across drivers or YouTube tracks
+  if (!nextTrack || nextTrack.isLive || nextTrack.source === 'youtube' || curTrack?.source === 'youtube') {
     await getEngine().preloadNext(null, null);
     return;
   }

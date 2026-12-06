@@ -6,6 +6,8 @@ import { localProvider } from './local';
 import { musopenProvider } from './musopen';
 import { radioBrowserProvider } from './radioBrowser';
 import { subsonicProvider } from './subsonic';
+// [yt-patch] Register official YouTube embed provider
+import { youtubeProvider } from './youtube/youtubeProvider';
 import type { ProviderSearchResult, SourceProvider } from './SourceProvider';
 import type { BrowseSection, QualityTier, SourceId, StreamInfo, Track } from '../types/music';
 
@@ -17,12 +19,17 @@ export const ALL_PROVIDERS: Record<SourceId, SourceProvider> = {
   local: localProvider,
   subsonic: subsonicProvider,
   radioBrowser: radioBrowserProvider,
+  // [yt-patch] Official YouTube embed provider
+  youtube: youtubeProvider,
 };
 
 export function getActiveProviders(): SourceProvider[] {
-  const { enabledSources, sourcePriority } = useSettingsStore.getState().settings;
+  const { enabledSources, sourcePriority, featureFlags } = useSettingsStore.getState().settings;
   return sourcePriority
-    .filter((id) => enabledSources[id] && ALL_PROVIDERS[id]?.isAvailable())
+    .filter((id) => {
+      if (id === 'youtube' && !featureFlags.featureYouTube) return false;
+      return enabledSources[id] && ALL_PROVIDERS[id]?.isAvailable();
+    })
     .map((id) => ALL_PROVIDERS[id]);
 }
 

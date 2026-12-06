@@ -57,24 +57,38 @@ export function SignalPathDialog() {
           <div className="mt-4 space-y-3 text-sm">
             <StageCard
               label="1. Source & Container"
-              value={`${info.source} · ${info.container} (${info.codec})`}
-              detail={[
-                info.bitDepth ? `${info.bitDepth}-bit` : null,
-                info.sourceSampleRate ? `${(info.sourceSampleRate / 1000).toFixed(1)} kHz` : null,
-                info.bitrate ? `${info.bitrate} kbps` : null,
-              ]
-                .filter(Boolean)
-                .join(' / ')}
+              value={
+                info.embeddedOnly
+                  ? 'YouTube · Embedded Player'
+                  : `${info.source} · ${info.container} (${info.codec})`
+              }
+              detail={
+                info.embeddedOnly
+                  ? 'Lossy · Quality controlled by YouTube'
+                  : [
+                      info.bitDepth ? `${info.bitDepth}-bit` : null,
+                      info.sourceSampleRate ? `${(info.sourceSampleRate / 1000).toFixed(1)} kHz` : null,
+                      info.bitrate ? `${info.bitrate} kbps` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' / ')
+              }
             />
 
             <StageCard
               label="2. Web Audio Engine"
               icon={<Cpu className="h-3.5 w-3.5" />}
-              value={`AudioContext @ ${(info.contextSampleRate / 1000).toFixed(1)} kHz`}
+              value={
+                info.embeddedOnly
+                  ? 'Official YouTube IFrame SDK'
+                  : `AudioContext @ ${(info.contextSampleRate / 1000).toFixed(1)} kHz`
+              }
               detail={
-                info.resamplingActive
-                  ? 'Resampling active (browser AudioContext rate differs from source rate).'
-                  : 'Sample rate matched (no software rate conversion).'
+                info.embeddedOnly
+                  ? 'The audio is controlled by YouTube (not routed through Web Audio).'
+                  : info.resamplingActive
+                    ? 'Resampling active (browser AudioContext rate differs from source rate).'
+                    : 'Sample rate matched (no software rate conversion).'
               }
             />
 

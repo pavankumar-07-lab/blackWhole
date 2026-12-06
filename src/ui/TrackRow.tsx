@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Heart, Info, ListPlus, MoreHorizontal, Play } from 'lucide-react';
+import { ExternalLink, Heart, Info, ListPlus, MoreHorizontal, Play } from 'lucide-react';
 import { usePlayerStore } from '../stores/playerStore';
 import type { Track } from '../types/music';
 import { formatDuration } from '../utils/format';
@@ -100,12 +100,19 @@ export function TrackRow({ track, index, queue, onPlay }: TrackRowProps) {
         <button
           type="button"
           onClick={handlePlay}
+          title={track.source === 'youtube' && track.genre ? track.genre : undefined}
           className="min-w-0 flex-1 text-left"
         >
           <div className="flex items-center gap-2">
             <span className="truncate text-sm font-medium text-[var(--bw-text)]">
               {track.title}
             </span>
+            {/* [yt-patch] YouTube official embed badge */}
+            {track.source === 'youtube' && (
+              <span className="shrink-0 rounded border border-[var(--bw-border-strong)] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[var(--bw-text)]">
+                YouTube
+              </span>
+            )}
             {track.lossless && (
               <span className="shrink-0 rounded border border-[var(--bw-border-strong)] px-1 py-0.2 text-[9px] font-semibold uppercase tracking-wider text-[var(--bw-text-secondary)]">
                 {track.bitDepth && track.bitDepth >= 24 ? 'Hi-Res' : 'Lossless'}
@@ -127,6 +134,19 @@ export function TrackRow({ track, index, queue, onPlay }: TrackRowProps) {
           <span className="hidden text-xs tabular-nums text-[var(--bw-text-muted)] sm:inline">
             {track.isLive ? 'LIVE' : formatDuration(track.duration)}
           </span>
+          {/* [yt-patch] Link back to youtube.com */}
+          {track.source === 'youtube' && track.drmFlags?.externalUrl && (
+            <a
+              href={track.drmFlags.externalUrl}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`Open ${track.title} on YouTube`}
+              title="Open on YouTube"
+              className="rounded-full p-2 text-[var(--bw-text-secondary)] hover:bg-[var(--bw-bg-card)] hover:text-[var(--bw-text)]"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          )}
           <button
             type="button"
             onClick={() => void toggleTrackLike(track)}

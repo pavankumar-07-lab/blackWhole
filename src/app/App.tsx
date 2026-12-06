@@ -2,6 +2,10 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { DesktopRightColumn } from '../features/player/DesktopRightColumn';
 import { FullPlayerSheet } from '../features/player/FullPlayerSheet';
+// [yt-patch] Lazy-load persistent visible YouTube viewport when minimized or in PiP
+const YouTubeVideoView = lazy(() =>
+  import('../features/player/YouTubeVideoView').then((m) => ({ default: m.YouTubeVideoView })),
+);
 import { flushPendingScrobbles } from '../features/scrobble/scrobbler';
 import { importLocalFileList } from '../sources/local';
 import { usePlayerStore } from '../stores/playerStore';
@@ -40,6 +44,10 @@ export function App() {
   const initPlayer = usePlayerStore((s) => s.init);
   const playTrack = usePlayerStore((s) => s.playTrack);
   const toast = usePlayerStore((s) => s.toast);
+  // [yt-patch] Active track & PiP state for visible YouTube embed
+  const currentTrack = usePlayerStore((s) => s.queue[s.currentIndex]);
+  const playerOpen = usePlayerStore((s) => s.playerOpen);
+  const youtubePip = usePlayerStore((s) => s.youtubePip);
   // [prefs-patch] Load user preferences
   const loadPrefs = usePrefsStore((s) => s.load);
   const prefs = usePrefsStore((s) => s.prefs);
@@ -223,6 +231,13 @@ export function App() {
       <FullPlayerSheet />
       <SignalPathDialog />
       <TrackDetailModal />
+
+      {/* [yt-patch] Keep YouTube player visible (>=200x200) when minimized or PiP */}
+      {currentTrack?.source === 'youtube' && (!playerOpen || youtubePip) && (
+        <Suspense fallback={null}>
+          <YouTubeVideoView track={currentTrack} mode="pip" />
+        </Suspense>
+      )}
 
       {/* [prefs-patch] Onboarding sheet (lazy-loaded, shown once on first run) */}
       {showOnboarding && settings.featureFlags.featurePrefsOnboarding && (

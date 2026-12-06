@@ -16,8 +16,16 @@ test('Blackwhole PWA smoke test: navigation, library playlist, monochrome theme,
   const requestedUrls: string[] = [];
   page.on('request', (req) => requestedUrls.push(req.url().toLowerCase()));
 
+  await page.addInitScript(() => {
+    sessionStorage.setItem('bw_intro_shown', '1');
+  });
+
   await page.goto('/');
   await expect(page).toHaveTitle(/Blackwhole/i);
+
+  // Dismiss first-run onboarding if present
+  const skipBtn = page.getByRole('button', { name: /Skip for now/i });
+  await skipBtn.waitFor({ state: 'visible', timeout: 4000 }).then(() => skipBtn.click()).catch(() => {});
 
   // Verify monochrome OLED tokens on body
   const colors = await page.evaluate(() => {

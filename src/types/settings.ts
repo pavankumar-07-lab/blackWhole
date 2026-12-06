@@ -34,6 +34,13 @@ export interface SubsonicConfig {
   token: string; // MD5(password + salt) - never store plaintext password
 }
 
+// [yt-patch] Official YouTube Data API v3 user configuration
+export interface YouTubeConfig {
+  enabled: boolean;
+  apiKey: string;
+  regionCode: string;
+}
+
 export interface ScrobbleConfig {
   listenBrainzEnabled: boolean;
   listenBrainzToken: string;
@@ -108,11 +115,15 @@ export interface AppSettings {
   lyrics: LyricsSettings;
   appearance: AppearanceSettings;
   subsonic: SubsonicConfig;
+  // [yt-patch] YouTube config
+  youtube: YouTubeConfig;
   scrobble: ScrobbleConfig;
   featureFlags: {
     songRecognition: boolean;
     // [prefs-patch] Feature flag for onboarding & personalization
     featurePrefsOnboarding: boolean;
+    // [yt-patch] Feature flag for official YouTube Embed provider
+    featureYouTube: boolean;
   };
 }
 
@@ -136,6 +147,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     local: true,
     subsonic: false,
     radioBrowser: true,
+    // [yt-patch] Inactive until user supplies an API key
+    youtube: Boolean(import.meta.env.VITE_YOUTUBE_API_KEY),
   },
   sourcePriority: [
     'local',
@@ -145,6 +158,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     'audius',
     'musopen',
     'radioBrowser',
+    // [yt-patch] YouTube embed provider
+    'youtube',
   ],
   wifiQuality: 'max',
   mobileQuality: 'high',
@@ -201,6 +216,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
     salt: '',
     token: '',
   },
+  // [yt-patch] Default YouTube config (reads optional VITE_YOUTUBE_API_KEY for local dev)
+  youtube: {
+    enabled: Boolean(import.meta.env.VITE_YOUTUBE_API_KEY),
+    apiKey: (import.meta.env.VITE_YOUTUBE_API_KEY as string | undefined) ?? '',
+    regionCode: 'IN',
+  },
   scrobble: {
     listenBrainzEnabled: false,
     listenBrainzToken: '',
@@ -213,5 +234,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     songRecognition: true,
     // [prefs-patch] Feature flag for onboarding & personalization (default ON)
     featurePrefsOnboarding: true,
+    // [yt-patch] Feature flag for official YouTube Embed provider (default ON, inactive without key)
+    featureYouTube: true,
   },
 };

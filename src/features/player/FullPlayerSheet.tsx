@@ -10,7 +10,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { usePlayerStore } from '../../stores/playerStore';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { LyricsView } from '../lyrics/LyricsView';
@@ -18,6 +18,10 @@ import { DspQuickSheet } from './DspQuickSheet';
 import { PlayerStage, TransportControls } from './PlayerLayouts';
 import { QueuePanel } from './QueuePanel';
 import { WavySeekBar } from './WavySeekBar';
+// [yt-patch] Lazy-load visible embedded YouTube player
+const YouTubeVideoView = lazy(() =>
+  import('./YouTubeVideoView').then((m) => ({ default: m.YouTubeVideoView })),
+);
 
 export function FullPlayerSheet() {
   const open = usePlayerStore((s) => s.playerOpen);
@@ -35,6 +39,8 @@ export function FullPlayerSheet() {
   const setVolume = usePlayerStore((s) => s.setVolume);
   const toggleMute = usePlayerStore((s) => s.toggleMute);
   const ambientRgb = usePlayerStore((s) => s.ambientRgb);
+  // [yt-patch] PiP state for YouTube player
+  const youtubePip = usePlayerStore((s) => s.youtubePip);
   const glass = useSettingsStore((s) => s.settings.appearance.glassMaterial);
 
   const [dspOpen, setDspOpen] = useState(false);
@@ -118,7 +124,14 @@ export function FullPlayerSheet() {
           {/* Main stage: landscape phone responsive 2-column grid */}
           <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 flex-col justify-between gap-4 overflow-y-auto px-6 pb-safe pt-2 md:grid md:grid-cols-2 md:items-center md:gap-10">
             <div className="flex flex-col items-center justify-center">
-              {activeTab === 'player' && <PlayerStage track={currentTrack} />}
+              {activeTab === 'player' && currentTrack.source === 'youtube' && !youtubePip && (
+                <Suspense fallback={null}>
+                  <YouTubeVideoView track={currentTrack} mode="stage" />
+                </Suspense>
+              )}
+              {activeTab === 'player' && (currentTrack.source !== 'youtube' || youtubePip) && (
+                <PlayerStage track={currentTrack} />
+              )}
               {activeTab === 'lyrics' && (
                 <div className="h-[380px] w-full">
                   <LyricsView />

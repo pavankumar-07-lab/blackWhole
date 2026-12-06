@@ -21,7 +21,7 @@ describe('LRCLIB parser & sync accuracy', () => {
 });
 
 describe('SourceProvider registry & Radio Browser', () => {
-  it('registers all 7 open/user-owned providers', () => {
+  it('registers all 8 open/user-owned and official embed providers', () => {
     expect(Object.keys(ALL_PROVIDERS).sort()).toEqual([
       'audius',
       'internetArchive',
@@ -30,6 +30,8 @@ describe('SourceProvider registry & Radio Browser', () => {
       'musopen',
       'radioBrowser',
       'subsonic',
+      // [yt-patch] Official YouTube embed provider
+      'youtube',
     ]);
   });
 

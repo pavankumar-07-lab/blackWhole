@@ -124,7 +124,8 @@ export function TrackDetailModal() {
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 underline underline-offset-2"
               >
-                Original source <ExternalLink className="h-3 w-3" />
+                {track.source === 'youtube' ? 'Open on YouTube' : 'Original source'}{' '}
+                <ExternalLink className="h-3 w-3" />
               </a>
             )}
           </div>
@@ -161,7 +162,8 @@ export function TrackDetailModal() {
             <ListPlus className="h-4 w-4" />
             Add to Queue
           </button>
-          {!track.isLive && (
+          {/* [yt-patch] Never allow downloading/caching YouTube media */}
+          {!track.isLive && !track.drmFlags?.embeddedOnly && track.source !== 'youtube' && (
             <button
               type="button"
               onClick={() => void handleDownload()}

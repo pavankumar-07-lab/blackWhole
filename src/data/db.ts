@@ -114,6 +114,21 @@ export interface ArtistImageCacheRecord {
   cachedAt: number;
 }
 
+// [yt-patch] Additive YouTube search/video cache & daily quota tracking tables
+export interface YouTubeCacheRecord {
+  cacheKey: string;
+  tracks: Track[];
+  cachedAt: number;
+}
+
+export interface YouTubeQuotaRecord {
+  dateKey: string; // YYYY-MM-DD (America/Los_Angeles PT)
+  unitsUsed: number;
+  searchCalls: number;
+  videoCalls: number;
+  updatedAt: number;
+}
+
 export class BlackwholeDB extends Dexie {
   tracks!: Table<Track, string>;
   likes!: Table<LikeRecord, string>;
@@ -133,6 +148,9 @@ export class BlackwholeDB extends Dexie {
   // [prefs-patch] New tables for preferences feature
   userPrefs!: Table<UserPrefsRecord, string>;
   artistImageCache!: Table<ArtistImageCacheRecord, string>;
+  // [yt-patch] YouTube Data API cache & quota tables
+  youtubeCache!: Table<YouTubeCacheRecord, string>;
+  youtubeQuota!: Table<YouTubeQuotaRecord, string>;
 
   constructor(name = 'BlackwholeDB') {
     super(name);
@@ -172,6 +190,28 @@ export class BlackwholeDB extends Dexie {
       session: '&key',
       userPrefs: '&id, updatedAt',
       artistImageCache: '&artistId, cachedAt',
+    });
+    // [yt-patch] Version 3: Add youtubeCache and youtubeQuota tables (non-destructive)
+    this.version(3).stores({
+      tracks: '&id, source, title, artist, album, genre, duration',
+      likes: '&trackId, addedAt',
+      savedCollections: '&id, type, source, title, savedAt',
+      playlists: '&id, name, updatedAt',
+      history: '++id, trackId, playedAt, artist, source',
+      lyrics: '&trackId, fetchedAt',
+      lufsCache: '&trackId, measuredAt',
+      downloads: '&trackId, quality, downloadedAt',
+      localHandles: '&id, name, kind, addedAt',
+      podcastFeeds: '&id, title, subscribedAt',
+      podcastEpisodes: '&id, feedId, publishedAt, played',
+      pendingScrobbles: '++id, trackId, timestamp, provider, synced',
+      recentSearches: '++id, query, searchedAt',
+      settings: '&key',
+      session: '&key',
+      userPrefs: '&id, updatedAt',
+      artistImageCache: '&artistId, cachedAt',
+      youtubeCache: '&cacheKey, cachedAt',
+      youtubeQuota: '&dateKey, updatedAt',
     });
   }
 }

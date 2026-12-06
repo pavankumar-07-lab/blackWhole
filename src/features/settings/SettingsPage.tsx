@@ -34,6 +34,8 @@ import type {
 } from '../../types/settings';
 import { DownloadsManager } from '../downloads/DownloadsManager';
 import { DspQuickSheet } from '../player/DspQuickSheet';
+// [yt-patch] YouTube settings & quota card
+import { YouTubeSettingsCard } from './YouTubeSettingsCard';
 
 type SettingsTab =
   | 'sources'
@@ -187,6 +189,9 @@ export default function SettingsPage() {
               );
             })}
           </div>
+
+          {/* [yt-patch] Official YouTube Data API v3 settings & quota */}
+          <YouTubeSettingsCard />
 
           {/* Subsonic / OpenSubsonic config */}
           <form
@@ -662,7 +667,7 @@ export default function SettingsPage() {
             />
           </div>
 
-          <div className="border-t border-[var(--bw-border)] pt-3">
+          <div className="space-y-3 border-t border-[var(--bw-border)] pt-3">
             <label className="flex items-center justify-between">
               <span>Experimental: Local Mic Acoustic Signature</span>
               <input
@@ -671,6 +676,19 @@ export default function SettingsPage() {
                 onChange={(e) =>
                   updateSettings({
                     featureFlags: { ...settings.featureFlags, songRecognition: e.target.checked },
+                  })
+                }
+              />
+            </label>
+            {/* [yt-patch] Feature flag for YouTube official embed provider */}
+            <label className="flex items-center justify-between">
+              <span>Enable YouTube (Official Embed) provider</span>
+              <input
+                type="checkbox"
+                checked={settings.featureFlags.featureYouTube}
+                onChange={(e) =>
+                  updateSettings({
+                    featureFlags: { ...settings.featureFlags, featureYouTube: e.target.checked },
                   })
                 }
               />
