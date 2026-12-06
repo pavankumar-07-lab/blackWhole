@@ -379,7 +379,7 @@ export async function clearRecentSearches(): Promise<void> {
 }
 
 // [prefs-patch] User Preferences Repository
-import type { UserPrefsRecord, ArtistImageCacheRecord } from './db';
+import type { UserPrefsRecord } from './db';
 
 export async function getUserPrefs(): Promise<UserPrefsRecord | undefined> {
   return db.userPrefs.get('main');

@@ -1,6 +1,8 @@
 // [prefs-patch] Search enhancement for Indian language music
 // Unicode normalization, transliteration variants, and query expansion
 
+import { ARTIST_SEEDS } from '../config/artists';
+
 /**
  * Normalize Unicode string to NFC form and clean whitespace
  */
@@ -66,7 +68,37 @@ export function generateTransliterationVariants(query: string): string[] {
   }
 
   // Limit variants to prevent query explosion
-  return variants.slice(0, 4);
+  return variants.slice(0, 3);
+}
+
+/**
+ * Check if text contains Indic script characters (Devanagari, Telugu, Tamil, Kannada, Malayalam, Bengali, Gurmukhi, Gujarati, Odia)
+ */
+export function hasIndicScript(text: string): boolean {
+  return /[\u0900-\u097F\u0980-\u09FF\u0A00-\u0A7F\u0A80-\u0AFF\u0B00-\u0B7F\u0B80-\u0BFF\u0C00-\u0C7F\u0C80-\u0CFF\u0D00-\u0D7F]/.test(
+    text,
+  );
+}
+
+/**
+ * Expand query using artist seed aliases & native names
+ */
+export function expandArtistAliases(query: string): string[] {
+  const normalized = normalizeQuery(query);
+  const lower = normalized.toLowerCase();
+  const expanded = new Set<string>([normalized]);
+
+  for (const seed of ARTIST_SEEDS) {
+    const names = [seed.name, ...seed.aliases, ...(seed.nativeName ? [seed.nativeName] : [])];
+    if (names.some((n) => n.toLowerCase() === lower || lower.includes(n.toLowerCase()))) {
+      expanded.add(seed.name);
+      if (seed.nativeName) expanded.add(seed.nativeName);
+      seed.aliases.slice(0, 2).forEach((a) => expanded.add(a));
+      break;
+    }
+  }
+
+  return Array.from(expanded).slice(0, 4);
 }
 
 /**

@@ -8,7 +8,7 @@
  */
 export async function fetchArtistImageFromWikidata(
   artistName: string,
-  mbid?: string,
+  _mbid?: string,
   signal?: AbortSignal
 ): Promise<string | null> {
   try {

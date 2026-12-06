@@ -1,6 +1,5 @@
 // [prefs-patch] Tests for Dexie v2 migration (additive schema change)
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import Dexie from 'dexie';
 import { db } from '../db';
 import type { UserPrefsRecord, ArtistImageCacheRecord } from '../db';
 
@@ -41,8 +40,8 @@ describe('Dexie v2 Migration', () => {
     // Verify v1 tables still exist
     expect(tableNames).toContain('tracks');
     expect(tableNames).toContain('playlists');
-    expect(tableNames).toContain('playHistory');
-    expect(tableNames).toContain('scrobbles');
+    expect(tableNames).toContain('history');
+    expect(tableNames).toContain('pendingScrobbles');
   });
 
   it('should add and retrieve user preferences', async () => {
@@ -98,7 +97,7 @@ describe('Dexie v2 Migration', () => {
     const cache: ArtistImageCacheRecord = {
       artistId: 'arijit',
       imageUrl: 'https://example.com/image.jpg',
-      fetchedAt: Date.now(),
+      cachedAt: Date.now(),
     };
 
     await db.artistImageCache.add(cache);

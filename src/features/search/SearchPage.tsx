@@ -12,7 +12,12 @@ import { usePlayerStore } from '../../stores/playerStore';
 import { useSettingsStore } from '../../stores/settingsStore';
 // [prefs-patch] Import preferences and search enhancer
 import { usePrefsStore } from '../../stores/prefsStore';
-import { generateTransliterationVariants, normalizeQuery, buildArtistAliasMap } from '../prefs/search/searchEnhancer';
+import {
+  buildArtistAliasMap,
+  expandQueryWithAliases,
+  generateTransliterationVariants,
+  normalizeQuery,
+} from '../prefs/search/searchEnhancer';
 import { ARTIST_SEEDS } from '../prefs/config/artists';
 import { getLanguagesByIds } from '../prefs/config/languages';
 import { PREFS_STRINGS } from '../prefs/config/strings';
@@ -73,16 +78,12 @@ export default function SearchPage() {
       if (featureEnabled && prefs) {
         const normalized = normalizeQuery(clean);
         const variants = generateTransliterationVariants(normalized);
-        
+
         // Build alias map and expand
         const aliasMap = buildArtistAliasMap(ARTIST_SEEDS);
-        const expanded = new Set<string>();
-        variants.forEach((v) => {
-          const withAliases = [v]; // Start with variant itself
-          // Don't expand aliases to keep query count reasonable
-          withAliases.forEach((q) => expanded.add(q));
-        });
-        
+        const expanded = new Set<string>(variants);
+        expandQueryWithAliases(normalized, aliasMap).forEach((q) => expanded.add(q));
+
         searchQueries = Array.from(expanded).slice(0, 3); // Max 3 queries
       }
 

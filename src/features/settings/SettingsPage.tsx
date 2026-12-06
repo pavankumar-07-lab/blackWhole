@@ -13,7 +13,6 @@ import {
   Sliders,
   Sparkles,
   Volume2,
-  X,
 } from 'lucide-react';
 import { createSaltedToken, pingSubsonicServer } from '../../sources/subsonic';
 import { ALL_PROVIDERS } from '../../sources/registry';
@@ -51,8 +50,6 @@ type SettingsTab =
 export default function SettingsPage() {
   const [tab, setTab] = useState<SettingsTab>('sources');
   const [dspSheetOpen, setDspSheetOpen] = useState(false);
-  // [prefs-patch] Track onboarding re-run
-  const [showOnboarding, setShowOnboarding] = useState(false);
 
   const settings = useSettingsStore((s) => s.settings);
   const toggleSource = useSettingsStore((s) => s.toggleSource);
@@ -303,8 +300,7 @@ export default function SettingsPage() {
                 type="button"
                 onClick={() => {
                   void setOnboardingDone(false, 1);
-                  setShowOnboarding(true);
-                  showToast('Onboarding will show on next page load');
+                  showToast('Re-opening music preferences setup…');
                 }}
                 className="rounded-full bg-[var(--bw-accent)] px-4 py-2 text-xs font-semibold text-[var(--bw-accent-fg)]"
               >
@@ -673,7 +669,9 @@ export default function SettingsPage() {
                 type="checkbox"
                 checked={settings.featureFlags.songRecognition}
                 onChange={(e) =>
-                  updateSettings({ featureFlags: { songRecognition: e.target.checked } })
+                  updateSettings({
+                    featureFlags: { ...settings.featureFlags, songRecognition: e.target.checked },
+                  })
                 }
               />
             </label>

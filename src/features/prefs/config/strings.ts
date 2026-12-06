@@ -7,7 +7,7 @@ export const PREFS_STRINGS = {
     subtitle: 'Personalize your music discovery in 3 quick steps',
     skip: 'Skip for now',
     back: 'Back',
-    continue: 'Continue',
+    continue: 'Next',
     finish: 'Finish setup',
     
     // Step 1: Languages

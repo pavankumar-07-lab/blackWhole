@@ -1,14 +1,12 @@
 // [prefs-patch] Onboarding flow for first-run user preferences
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Check, Search, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Sparkles, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { usePrefsStore } from '../../stores/prefsStore';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { PREFS_STRINGS } from './config/strings';
 import { LANGUAGES, getLanguagesByIds } from './config/languages';
-import { ARTIST_SEEDS, getArtistsForLanguages, searchArtists, type ArtistSeed } from './config/artists';
-import { getArtistImage, cacheArtistImage } from '../../data/repositories';
 
 interface OnboardingSheetProps {
   onComplete: () => void;
@@ -19,13 +17,10 @@ export function OnboardingSheet({ onComplete, onDismiss }: OnboardingSheetProps)
   const glass = useSettingsStore((s) => s.settings.appearance.glassMaterial);
   const reduceMotion = useSettingsStore((s) => s.settings.appearance.reduceMotion);
   const updateLanguages = usePrefsStore((s) => s.updateLanguages);
-  const updateArtists = usePrefsStore((s) => s.updateArtists);
   const setOnboardingDone = usePrefsStore((s) => s.setOnboardingDone);
 
   const [step, setStep] = useState(1);
   const [selectedLanguages, setSelectedLanguages] = useState<string[]>([]);
-  const [selectedArtists, setSelectedArtists] = useState<ArtistSeed[]>([]);
-  const [artistSearch, setArtistSearch] = useState('');
 
   const handleLanguageToggle = (languageId: string) => {
     setSelectedLanguages((prev) =>
@@ -35,42 +30,24 @@ export function OnboardingSheet({ onComplete, onDismiss }: OnboardingSheetProps)
     );
   };
 
-  const handleArtistToggle = (artist: ArtistSeed) => {
-    setSelectedArtists((prev) =>
-      prev.some((a) => a.id === artist.id)
-        ? prev.filter((a) => a.id !== artist.id)
-        : [...prev, artist]
-    );
-  };
-
   const handleNext = useCallback(() => {
     if (step === 1) {
       void updateLanguages(selectedLanguages);
       setStep(2);
     } else if (step === 2) {
-      const artistsForPrefs = selectedArtists.map((a) => ({
-        id: a.id,
-        name: a.name,
-        nativeName: a.nativeName,
-        mbid: a.mbid,
-        languages: a.languages,
-      }));
-      void updateArtists(artistsForPrefs);
-      setStep(3);
-    } else if (step === 3) {
       void setOnboardingDone(true, 1);
       onComplete();
     }
-  }, [step, selectedLanguages, selectedArtists, updateLanguages, updateArtists, setOnboardingDone, onComplete]);
+  }, [step, selectedLanguages, updateLanguages, setOnboardingDone, onComplete]);
 
   const handleBack = () => {
     if (step > 1) setStep(step - 1);
   };
 
-  const handleSkip = () => {
+  const handleSkip = useCallback(() => {
     void setOnboardingDone(true, 1);
     onDismiss();
-  };
+  }, [setOnboardingDone, onDismiss]);
 
   // Close on Escape
   useEffect(() => {
@@ -81,11 +58,7 @@ export function OnboardingSheet({ onComplete, onDismiss }: OnboardingSheetProps)
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
-
-  const filteredArtists = artistSearch.trim()
-    ? searchArtists(artistSearch)
-    : getArtistsForLanguages(selectedLanguages);
+  }, [handleSkip]);
 
   return (
     <div
@@ -98,11 +71,11 @@ export function OnboardingSheet({ onComplete, onDismiss }: OnboardingSheetProps)
         initial={reduceMotion ? {} : { opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.3 }}
-        className="bw-glass relative w-full max-w-3xl rounded-3xl p-6 shadow-2xl sm:p-8"
+        className="bw-glass relative flex max-h-[88dvh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl p-6 shadow-2xl sm:p-8"
         data-glass={glass}
       >
         {/* Header */}
-        <div className="mb-6 flex items-start justify-between">
+        <div className="mb-4 flex shrink-0 items-start justify-between">
           <div>
             <div className="flex items-center gap-2">
               <Sparkles className="h-5 w-5 text-[var(--bw-accent)]" aria-hidden="true" />
@@ -125,8 +98,8 @@ export function OnboardingSheet({ onComplete, onDismiss }: OnboardingSheetProps)
         </div>
 
         {/* Progress indicator */}
-        <div className="mb-6 flex gap-2" role="progressbar" aria-valuenow={step} aria-valuemin={1} aria-valuemax={3}>
-          {[1, 2, 3].map((s) => (
+        <div className="mb-5 flex shrink-0 gap-2" role="progressbar" aria-valuenow={step} aria-valuemin={1} aria-valuemax={2}>
+          {[1, 2].map((s) => (
             <div
               key={s}
               className={`h-1 flex-1 rounded-full ${
@@ -137,7 +110,7 @@ export function OnboardingSheet({ onComplete, onDismiss }: OnboardingSheetProps)
         </div>
 
         {/* Step content */}
-        <div className="mb-6 min-h-[400px] overflow-y-auto sm:min-h-[480px]">
+        <div className="mb-5 h-[360px] overflow-y-auto pr-1 sm:h-[420px]">
           <AnimatePresence mode="wait">
             {step === 1 && (
               <LanguageStep
@@ -148,19 +121,8 @@ export function OnboardingSheet({ onComplete, onDismiss }: OnboardingSheetProps)
               />
             )}
             {step === 2 && (
-              <ArtistStep
-                key="step2"
-                selectedArtists={selectedArtists}
-                onToggle={handleArtistToggle}
-                filteredArtists={filteredArtists}
-                searchQuery={artistSearch}
-                onSearchChange={setArtistSearch}
-                reduceMotion={reduceMotion}
-              />
-            )}
-            {step === 3 && (
               <SourcesStep
-                key="step3"
+                key="step2"
                 selectedLanguages={getLanguagesByIds(selectedLanguages)}
                 reduceMotion={reduceMotion}
               />
@@ -169,7 +131,7 @@ export function OnboardingSheet({ onComplete, onDismiss }: OnboardingSheetProps)
         </div>
 
         {/* Footer buttons */}
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[var(--bw-border)] pt-4">
           <button
             type="button"
             onClick={handleSkip}
@@ -193,8 +155,8 @@ export function OnboardingSheet({ onComplete, onDismiss }: OnboardingSheetProps)
               onClick={handleNext}
               className="flex items-center gap-2 rounded-full bg-[var(--bw-accent)] px-5 py-2.5 text-sm font-semibold text-[var(--bw-accent-fg)] hover:opacity-90"
             >
-              {step === 3 ? PREFS_STRINGS.onboarding.finish : PREFS_STRINGS.onboarding.continue}
-              {step < 3 ? <ArrowRight className="h-4 w-4" /> : <Check className="h-4 w-4" />}
+              {step === 2 ? PREFS_STRINGS.onboarding.finish : PREFS_STRINGS.onboarding.continue}
+              {step < 2 ? <ArrowRight className="h-4 w-4" /> : <Check className="h-4 w-4" />}
             </button>
           </div>
         </div>
@@ -256,128 +218,7 @@ function LanguageStep({
   );
 }
 
-// Step 2: Artist Selection
-function ArtistStep({
-  selectedArtists,
-  onToggle,
-  filteredArtists,
-  searchQuery,
-  onSearchChange,
-  reduceMotion,
-}: {
-  selectedArtists: ArtistSeed[];
-  onToggle: (artist: ArtistSeed) => void;
-  filteredArtists: ArtistSeed[];
-  searchQuery: string;
-  onSearchChange: (query: string) => void;
-  reduceMotion: boolean;
-}) {
-  return (
-    <motion.div
-      initial={reduceMotion ? {} : { opacity: 0, x: 20 }}
-      animate={{ opacity: 1, x: 0 }}
-      exit={reduceMotion ? {} : { opacity: 0, x: -20 }}
-      transition={{ duration: 0.2 }}
-    >
-      <h2 className="mb-2 text-lg font-semibold">{PREFS_STRINGS.onboarding.step2Title}</h2>
-      <p className="mb-4 text-sm text-[var(--bw-text-secondary)]">
-        {PREFS_STRINGS.onboarding.step2Subtitle}
-      </p>
-
-      {/* Search box */}
-      <div className="relative mb-4">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--bw-text-muted)]" aria-hidden="true" />
-        <input
-          type="search"
-          value={searchQuery}
-          onChange={(e) => onSearchChange(e.target.value)}
-          placeholder={PREFS_STRINGS.onboarding.step2SearchPlaceholder}
-          className="w-full rounded-full border border-[var(--bw-border)] bg-[var(--bw-bg-elevated)] py-2.5 pl-10 pr-4 text-sm focus:border-[var(--bw-border-strong)] focus:outline-none"
-          aria-label="Search for artists"
-        />
-      </div>
-
-      {selectedArtists.length > 0 && (
-        <p className="mb-3 text-xs font-medium text-[var(--bw-text-muted)]">
-          {PREFS_STRINGS.onboarding.step2Counter(selectedArtists.length)}
-          {selectedArtists.length < 3 && ` • ${PREFS_STRINGS.onboarding.step2RecommendedMin}`}
-        </p>
-      )}
-
-      {/* Artist grid */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {filteredArtists.slice(0, 24).map((artist) => {
-          const isSelected = selectedArtists.some((a) => a.id === artist.id);
-          return (
-            <ArtistCard
-              key={artist.id}
-              artist={artist}
-              isSelected={isSelected}
-              onToggle={() => onToggle(artist)}
-            />
-          );
-        })}
-      </div>
-    </motion.div>
-  );
-}
-
-function ArtistCard({
-  artist,
-  isSelected,
-  onToggle,
-}: {
-  artist: ArtistSeed;
-  isSelected: boolean;
-  onToggle: () => void;
-}) {
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
-
-  useEffect(() => {
-    // Try to load cached image
-    void getArtistImage(artist.id).then((url) => {
-      if (url) setImageUrl(url);
-    });
-  }, [artist.id]);
-
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      className={`group relative overflow-hidden rounded-2xl border p-3 text-left transition ${
-        isSelected
-          ? 'border-[var(--bw-accent)] bg-[var(--bw-accent)]/10'
-          : 'border-[var(--bw-border)] hover:border-[var(--bw-border-strong)]'
-      }`}
-      aria-pressed={isSelected}
-    >
-      {/* Avatar */}
-      <div className="relative mx-auto mb-2 aspect-square w-full overflow-hidden rounded-full bg-[var(--bw-bg-card)]">
-        {imageUrl ? (
-          <img src={imageUrl} alt="" className="h-full w-full object-cover" loading="lazy" />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-zinc-700 to-zinc-900 text-lg font-bold text-white">
-            {artist.name.slice(0, 2).toUpperCase()}
-          </div>
-        )}
-        {isSelected && (
-          <div className="absolute inset-0 flex items-center justify-center bg-[var(--bw-accent)]/90">
-            <Check className="h-6 w-6 text-[var(--bw-accent-fg)]" aria-hidden="true" />
-          </div>
-        )}
-      </div>
-      {/* Name */}
-      <div className="text-center">
-        <div className="truncate text-sm font-semibold">{artist.name}</div>
-        {artist.nativeName && artist.nativeName !== artist.name && (
-          <div className="truncate text-xs text-[var(--bw-text-secondary)]">{artist.nativeName}</div>
-        )}
-      </div>
-    </button>
-  );
-}
-
-// Step 3: Sources Setup
+// Step 2: Sources Setup
 function SourcesStep({
   selectedLanguages,
   reduceMotion,
